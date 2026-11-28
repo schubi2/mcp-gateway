@@ -10,7 +10,7 @@ minor release (with a warning) and removed in the next.
 ### Added
 
 - A shared store for several replicas of a cluster gateway (roadmap
-  step 49, D24; being built): `replication.store: kubernetes` keeps the
+  step 49, D24): `replication.store: kubernetes` keeps the
   grants of scope `duration` and the stored `once` grants, the pending
   approvals, notices and review items, the sign-in tokens (encrypted as
   before), the clients seen and the keys of the tokens and of the audit
@@ -21,7 +21,7 @@ minor release (with a warning) and removed in the next.
   them; the doctor checks the store (`shared-store`). A `once` grant is
   taken by one call only; while the gateway cannot follow the store, its
   grants count as absent (#436).
-- Replicas that know each other (roadmap step 49 stage B, being built):
+- Replicas that know each other (roadmap step 49 stage B):
   on the shared store each replica holds a Lease of its own
   (`replication.replica`, by default the pod's name), and the instance
   pods of the Kubernetes launcher name their replica; the replicas

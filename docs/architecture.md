@@ -70,9 +70,9 @@ Access must be governed. The gateway shall
 - Content-level safety filtering of tool output (prompt-injection
   detection etc.). The design leaves a hook for it (obligations, §6.4).
 - High availability / multi-host clustering. One gateway per host; in
-  Kubernetes (2.0, §5.12) one replica per deployment; several
-  replicas, each principal served by one, are planned for after 2.0
-  (step 49, D24).
+  Kubernetes (2.0, §5.12) one replica per deployment by default;
+  several replicas, each principal served by one, since step 49 (after
+  2.0, D24). Not across clusters.
 - SLES 15 and Leap 15, and with them AppArmor: the confinement model is
   SELinux.
 
@@ -1499,7 +1499,8 @@ first call's decision id, `answered`, `waiting` or `refused`).
 
 *Status: implemented in 2.0 (D23, roadmap steps 46–48): container mode
 (step 46), the Kubernetes launcher (step 47) and the console (step 48).
-Several replicas (§5.12.5) are step 49, after 2.0 (D24, accepted);
+Several replicas (§5.12.5) are step 49, after 2.0 (D24, accepted;
+done, #432);
 servers discovered from labelled Services (§5.12.8) step 50 (D25,
 accepted; done, #465).*
 
@@ -1526,7 +1527,7 @@ inputs and audit records on both levels.
 | Local principals | the Unix socket, `SO_PEERCRED` / `SO_PEERSEC`, local accounts, polkit | none: every principal is remote (§5.12.4) |
 | Audit | the journal and the kernel audit log (`TRUSTED_APP`) | the same records as JSON on the standard error, as on a host, for the cluster's log pipeline; no kernel audit (`audit.kernel: off`) |
 | Approvers | Cockpit, the CLI on the host, the approval page, webhooks, mail | the approval page, `approvals --gateway`, webhooks and mail (D21): no Cockpit |
-| State | `/var/lib/mcp-gateway` (grants, keys, clients, reviews); in memory: sessions, pending approvals, tasks, idempotency keys, contexts | a persistent volume, one replica; several replicas with a shared store planned (§5.12.5, D24) |
+| State | `/var/lib/mcp-gateway` (grants, keys, clients, reviews); in memory: sessions, pending approvals, tasks, idempotency keys, contexts | a persistent volume, one replica; several replicas with the shared store in the Kubernetes API (§5.12.5, D24, step 49) |
 | Configuration | `/usr/etc` and `/etc/mcp-gateway`, watched with inotify | the same files from ConfigMaps (role data, server definitions, `gateway.yaml`) and Secrets (TLS key, credentials) |
 
 #### 5.12.2 Container mode (step 46)
@@ -5308,7 +5309,8 @@ Kubernetes cluster's MCP servers (D23, §5.12). Step 49 follows it.
       admin, refused), CSRF and framing as for the approval page, a
       browser test (Playwright) of the views and one action, the probes
       in the kind job.
-49. **Several replicas** (after 2.0; D24; open; §5.12.5): each
+49. **Several replicas** (after 2.0; D24; done: stage A #436, stage B
+    #441, stage C #452; §5.12.5): each
     principal's requests served by one replica, its owner, and what other
     people reach in a shared store, the Kubernetes API:
     - stage A, the shared store: `replication` in `gateway.yaml`

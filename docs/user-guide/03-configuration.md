@@ -223,11 +223,11 @@ replication:
   namespace: mcp-gateway
 ```
 
-For several replicas of a cluster gateway (2.1, being built: roadmap
-step 49, D24), what people reach other than the principal it belongs
+For several replicas of a cluster gateway (roadmap step 49, D24), what
+people reach other than the principal it belongs
 to is kept in the Kubernetes API instead of `state_dir`: as Secrets in
 the gateway's namespace, one per record, written with their version
-and watched. So far that is the grants of scope `duration` and the
+and watched: the grants of scope `duration` and the
 stored `once` grants, the pending approvals, the notices to approvers,
 the review items, and the principals' sign-in tokens with the clients
 registered for them, and the clients seen (`grants.json`,
@@ -255,7 +255,9 @@ gone. A replica that receives a request of a principal another owns
 forwards it there as it came, the client's certificate and address in
 headers the peer listener alone trusts; the owner validates the token
 itself. A request forwarded to a replica that no longer owns the
-principal is refused (421), and the client sends it again. A sign-in's
+principal is refused (421), and the forwarding replica asks for the
+owner again and sends it there (four tries in all, only while nothing
+ran). A sign-in's
 callback goes to the replica that started it. Every replica lists the
 pending approvals, notices, review items and clients seen of all, and
 an approval decided on any replica wakes the call where it waits (the

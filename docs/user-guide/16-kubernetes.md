@@ -751,8 +751,8 @@ By default the gateway keeps its state (grants, pending approvals,
 notices, reviews, sign-in tokens, the clients seen, the audit key) on
 the volume `mcp-gateway-state`, as on a host. With the shared store it
 keeps it as Secrets of its own namespace instead, one per record, which
-the cluster backs up with the rest of its objects; several replicas
-(roadmap step 49) will need it, and one replica can use it already:
+the cluster backs up with the rest of its objects. Several replicas
+need it (below), and one replica can use it as well:
 
 ```yaml
 # my-values.yaml (Helm): a Role for the Secrets, and replication in
@@ -790,7 +790,10 @@ start. Its records are Secrets labelled
 gives up when it stops; the sign-in tokens in them are encrypted
 under the `tokens` key, as on the volume. Who may read Secrets in the
 gateway's namespace may read the records, approvals' arguments among
-them: grant that to no one else, and where the API server encrypts
+them: grant that to no one else. Who may create, change or delete
+Secrets or Leases there may write grants and approval decisions, and
+route requests to a replica of their own: grant that to no one else
+either. Where the API server encrypts
 Secrets at rest (an `EncryptionConfiguration`), they are encrypted in
 etcd too. The doctor checks that the gateway reaches them
 (`shared-store`). Chapter 3, "Shared store", has the settings.
