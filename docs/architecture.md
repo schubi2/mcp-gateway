@@ -1761,7 +1761,8 @@ idempotency outcomes, vault).
 *Forwarding.* Between replicas on a peer listener of their own
 (`replication.listen`, not exposed by the Service), with mTLS: the
 replicas' certificate from a Secret, its CA trusted on that listener
-only. The forwarded request keeps the client's `Authorization` header,
+only, and only a client certificate for the replicas' name
+(`replication.peer_server_name`) accepted on it. The forwarded request keeps the client's `Authorization` header,
 and the owner validates the token itself, so a replica cannot speak for
 a principal it has no token of. It adds, as headers only a peer may
 send, the client's certificate as the receiving replica verified it
@@ -2029,9 +2030,13 @@ does not match a discovered server unless it says so
 read and get on `'*'`, does not reach a team's server by that, and
 neither does any custom role written before discovery existed. A
 permission that names the server, or a glob with `discovered: true`
-(`{server: 'team-a-*', discovered: true, tool: '*'}`), grants it. The
+(`{server: 'team-a-*', discovered: true, tool: '*'}`), grants it; a
+deny matches it without `discovered`, so the administrator's guards
+(`{server: '*', tool: 'delete_*', effect: deny}`) hold for it. The
 prefix keeps a Service from taking a name role data already grants (a
-team cannot call its Service `git`). Approval rules, obligations and
+team cannot call its Service `git`), and no namespace's prefix may start
+another's, so a namespace cannot take another's names (`team-` would
+reach `team-a-tickets`). Approval rules, obligations and
 audit apply as to any server.
 
 *Seen as such.* The console's Servers view, `mcp-gateway-admin servers`

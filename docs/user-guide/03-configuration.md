@@ -272,7 +272,7 @@ sets it up with the chart or the manifests.
 | `replication.address` | `$POD_IP` | where the other replicas reach this one (in its Lease); with `replication.listen`, its port is added |
 | `replication.listen` | none | the peer listener (`":8444"`): with it, each principal is served by one replica, its owner, and the others forward its requests there, streams included; unset, no forwarding (one replica) |
 | `replication.peer_cert_file`, `replication.peer_key_file`, `replication.peer_ca_file` | none | the replicas' certificate and key, which they present on the peer listener and as its clients, and the CA that issued it: required with `replication.listen` (a Secret mounted in each pod) |
-| `replication.peer_server_name` | `mcp-gateway-peer` | the name in the replicas' certificate |
+| `replication.peer_server_name` | `mcp-gateway-peer` | the name in the replicas' certificate; the peer listener also accepts only a client certificate for that name |
 | `replication.drain_timeout` | `30s` | with `replication.listen`: how long a replica told to stop (`SIGTERM`) drains. It takes no new principals (the others do), gives up those without an open session or a running task at once (an instance alone keeps none), and serves the others until they are done or this time is up, 5 s at least; `/readyz` fails meanwhile. Keep it below the pod's `terminationGracePeriodSeconds`, which is 30 s unless set: give the gateway's pods 45 s or more, or a shorter drain |
 
 ### Servers discovered in the cluster
@@ -301,7 +301,7 @@ with `discovered: true` (chapter 6).
 |---|---|---|
 | `server_discovery.namespaces` | none | the namespaces whose Services are discovered; none: no discovery. Container mode only. Read at start only |
 | `server_discovery.namespaces[].namespace` | none | a namespace's name; the gateway's ServiceAccount must get, list and watch Services there (a Role in that namespace) |
-| `server_discovery.namespaces[].prefix` | `<namespace>-` | starts the names of the namespace's servers, so that a Service cannot take a name the role data already grants (a team cannot call its Service `git`); `""` sets no prefix. Two namespaces cannot share one |
+| `server_discovery.namespaces[].prefix` | `<namespace>-` | starts the names of the namespace's servers, so that a Service cannot take a name the role data already grants (a team cannot call its Service `git`); `""` sets no prefix, and only with one namespace. No namespace's prefix may start another's (`team-` and `team-a-` cannot go together), so that one namespace's Service cannot take a name of another's |
 | `server_discovery.selector` | `mcp-gateway.io/server=true` | the labels a Service carries to be discovered: equalities (`a=b`), inequalities (`a!=b`) and existences (`a`, `!a`), comma-separated |
 | `server_discovery.api_server`, `server_discovery.token_file`, `server_discovery.ca_file` | as `supervisor.kubernetes` | reach the Kubernetes API as the gateway's ServiceAccount |
 

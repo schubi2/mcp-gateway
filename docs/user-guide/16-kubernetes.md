@@ -633,7 +633,11 @@ The default role data's `viewer`, which may list, read and get on
 `'*'`, does not reach a discovered server by that, and neither does a
 role written before discovery existed. The prefix keeps a team's
 Service from taking the name of a server the role data already grants:
-in `team-a` it cannot become `git`.
+in `team-a` it cannot become `git`. No namespace's prefix may start
+another's (`team-` with `team-a-` is refused), so one namespace's
+Service cannot take another's names either. A deny holds without
+`discovered: true`: `{server: '*', tool: 'delete_*', effect: deny}`
+covers the discovered servers too.
 
 **A server file wins.** A file in the `mcp-gateway-servers` ConfigMap
 that defines a server of the same name (`team-a-tickets`) replaces the
@@ -803,7 +807,9 @@ its instances and holds its sessions and tasks; a request that reaches
 another replica is forwarded there, over a listener of the replicas'
 own with a certificate they all share. Make that certificate once, from
 a CA of its own, for the name `mcp-gateway-peer`, for server and client
-use:
+use. The peer listener accepts only a client certificate for that name
+(`replication.peer_server_name`), so a certificate of another name from
+the same CA forwards nothing:
 
 ```bash
 openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 365 \
