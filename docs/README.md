@@ -62,6 +62,7 @@ For an agent, which server to ask:
 | Setting up Keycloak for the gateway, or for several gateways: the container, the realm, the clients, scopes and mappers, each gateway's configuration | [15. Keycloak](user-guide/15-keycloak.md) |
 | Running the gateway in a container or a Kubernetes cluster, step by step: the image, the manifests, agents with ServiceAccount tokens, servers in the cluster, approvals and the console there, troubleshooting | [16. Kubernetes](user-guide/16-kubernetes.md) |
 | Running the gateway's containers on one host with Podman (Quadlet) or Docker Compose | [17. Containers on one host](user-guide/17-containers.md) |
+| Trying the cluster's layout on one SLES 16 or SL Micro host: k3s in a Podman pod, then the gateway with the chart | [18. Tutorial: k3s in a Podman pod](user-guide/18-k3s-podman.md) |
 | Why something is designed the way it is | [architecture.md, "9. Decisions"](architecture.md#9-decisions) |
 
 ## Error messages
