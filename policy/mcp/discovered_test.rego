@@ -60,6 +60,22 @@ test_a_glob_with_discovered_false_does_not if {
 	d.effect == "deny"
 }
 
+# A deny written with a glob guards a discovered server as any other: a
+# role that names the server does not get past {server: '*', ...,
+# effect: deny}.
+test_a_deny_glob_covers_a_discovered_server if {
+	perms := [
+		{"server": "team-a-tickets", "tool": "*"},
+		{"server": "*", "tool": "delete_*", "effect": "deny"},
+	]
+	d := authz.decision with input as object.union(call("team-a-tickets", discovered), {"resource": object.union(call("team-a-tickets", discovered).resource, {"name": "delete_all"})})
+		with data.mcp.rbac as rbac(perms)
+	d.effect == "deny"
+	d.reason == "denied by policy"
+	a := authz.decision with input as call("team-a-tickets", discovered) with data.mcp.rbac as rbac(perms)
+	a.effect == "allow"
+}
+
 # The default role data's viewer (list, read and get on '*') reaches
 # nothing discovered: a team's Service does not give anyone access.
 test_the_default_viewer_lists_nothing_discovered if {

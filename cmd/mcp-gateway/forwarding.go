@@ -70,8 +70,26 @@ func (s *sharedStore) forwarding(log *slog.Logger, gw *config.Gateway, r *router
 	}()
 	s.owned = done
 	return &forwarding{members: s.members, owners: o, listen: rep.Listen, transport: tr,
-		serverTLS: &tls.Config{MinVersion: tls.VersionTLS13, Certificates: []tls.Certificate{cert}, ClientCAs: pool,
-			ClientAuth: tls.RequireAndVerifyClientCert}}, nil
+		serverTLS: peerServerTLS(cert, pool, rep.PeerServerName)}, nil
+}
+
+// peerServerTLS is the peer listener's TLS: a client certificate is
+// required, issued by the replicas' CA and for the replicas' name (name,
+// replication.peer_server_name), as a replica checks the listener's.
+// The CA alone is not enough: one that signs other workloads' certificates
+// too would let any of them act as a replica.
+func peerServerTLS(cert tls.Certificate, pool *x509.CertPool, name string) *tls.Config {
+	return &tls.Config{MinVersion: tls.VersionTLS13, Certificates: []tls.Certificate{cert}, ClientCAs: pool,
+		ClientAuth: tls.RequireAndVerifyClientCert,
+		VerifyConnection: func(cs tls.ConnectionState) error {
+			if len(cs.PeerCertificates) == 0 {
+				return errors.New("replicas: no client certificate")
+			}
+			if err := cs.PeerCertificates[0].VerifyHostname(name); err != nil {
+				return fmt.Errorf("replicas: the client's certificate is not the replicas' (%s): %w", name, err)
+			}
+			return nil
+		}}
 }
 
 // busyPrincipals are the principals with sessions or tasks here, and

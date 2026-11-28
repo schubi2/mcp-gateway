@@ -32,7 +32,8 @@ type DiscoveryNamespace struct {
 	Namespace string `yaml:"namespace"`
 	// Prefix starts the names of its servers: "<namespace>-" when unset,
 	// "" only when set so (prefix: ""), which lets a Service take any
-	// name the role data may already grant.
+	// name the role data may already grant. No namespace's prefix may
+	// start another's, so that "" goes with one namespace only.
 	Prefix *string `yaml:"prefix"`
 }
 
@@ -111,8 +112,12 @@ func (d ServerDiscovery) validate(container bool) error {
 		if !prefixPattern.MatchString(p) {
 			return fmt.Errorf("server_discovery.namespaces[%d].prefix: %q is not the start of a server's name (%s)", i, p, backendName)
 		}
-		if other, ok := prefixes[p]; ok {
-			return fmt.Errorf("server_discovery.namespaces: %s and %s have the same prefix %q: their servers' names would collide", other, n.Namespace, p)
+		for q, other := range prefixes {
+			if strings.HasPrefix(p, q) || strings.HasPrefix(q, p) {
+				// One namespace's Service could take a name of the other's
+				// ("team-" + "a-tickets" is team-a's "team-a-tickets").
+				return fmt.Errorf("server_discovery.namespaces: the prefixes of %s (%q) and %s (%q) overlap: a Service of one could take a server name of the other; set prefixes neither of which starts the other", other, q, n.Namespace, p)
+			}
 		}
 		prefixes[p] = n.Namespace
 	}

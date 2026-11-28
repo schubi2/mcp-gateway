@@ -4,9 +4,14 @@ package mcp.authz
 # docs/architecture.md, section 5.12.8, D25) is matched by a permission
 # that names it, or whose server glob says "discovered": true: discovery
 # grants no access, so a glob written for the servers the administrator
-# defined ('*', 'git-*') does not reach what a team's Service adds.
+# defined ('*', 'git-*') does not reach what a team's Service adds. A
+# deny matches it as any server: what discovery leaves out is access, not
+# the administrator's guards ({server: '*', tool: 'delete_*', effect:
+# deny} covers a discovered server too).
 discovered_ok(_) if not input.resource.discovered
 
 discovered_ok(p) if not has_glob(p.server)
 
 discovered_ok(p) if p.discovered == true
+
+discovered_ok(p) if p.effect == "deny"

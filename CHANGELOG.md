@@ -125,6 +125,13 @@ minor release (with a warning) and removed in the next.
 
 ### Fixed
 
+- A deny whose `server` is a glob did not hold for a discovered server
+  without `discovered: true`: a deny now matches it as any server. The
+  prefixes of `server_discovery.namespaces` may no longer start one
+  another (`team-` with `team-a-`), nor `""` go with another namespace,
+  so one namespace's Service cannot take another's server names. The
+  replicas' peer listener accepts only a client certificate for
+  `replication.peer_server_name`, not any certificate of its CA (#469).
 - With several replicas a replica's event streams could miss another
   replica's approvals, notices and review items made just after it
   started, until they changed again: what it had seen first was taken

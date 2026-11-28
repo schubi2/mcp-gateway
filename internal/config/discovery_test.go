@@ -12,7 +12,7 @@ import (
 func TestServerDiscovery(t *testing.T) {
 	const c = "deployment: container\n"
 	g, err := LoadGateway(writeFile(t, t.TempDir(), "gateway.yaml", c+httpYAML+
-		"server_discovery:\n  namespaces:\n    - namespace: team-a\n    - namespace: mcp\n      prefix: \"\"\n    - namespace: b\n      prefix: x-\n"))
+		"server_discovery:\n  namespaces:\n    - namespace: team-a\n    - namespace: mcp\n      prefix: tools-\n    - namespace: b\n      prefix: x-\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -21,8 +21,13 @@ func TestServerDiscovery(t *testing.T) {
 		d.TokenFile != DefaultKubernetesTokenFile || d.CAFile != DefaultKubernetesCAFile {
 		t.Errorf("server_discovery %+v", d)
 	}
-	if p := []string{d.Namespaces[0].PrefixOf(), d.Namespaces[1].PrefixOf(), d.Namespaces[2].PrefixOf()}; strings.Join(p, ",") != "team-a-,,x-" {
+	if p := []string{d.Namespaces[0].PrefixOf(), d.Namespaces[1].PrefixOf(), d.Namespaces[2].PrefixOf()}; strings.Join(p, ",") != "team-a-,tools-,x-" {
 		t.Errorf("prefixes %q", p)
+	}
+	// prefix: "" with one namespace.
+	if _, err := LoadGateway(writeFile(t, t.TempDir(), "gateway.yaml", c+httpYAML+
+		"server_discovery:\n  namespaces:\n    - namespace: mcp\n      prefix: \"\"\n")); err != nil {
+		t.Errorf("an empty prefix alone: %v", err)
 	}
 	h, err := LoadGateway(writeFile(t, t.TempDir(), "gateway.yaml", "{}\n"))
 	if err != nil || h.ServerDiscovery.Enabled() {
@@ -35,9 +40,13 @@ func TestServerDiscovery(t *testing.T) {
 		c + httpYAML + "server_discovery:\n  namespaces:\n    - namespace: Team\n":                                                      `namespaces[0].namespace: "Team" is not a namespace name`,
 		c + httpYAML + "server_discovery:\n  namespaces:\n    - namespace: a\n    - namespace: a\n":                                     "server_discovery.namespaces: a twice",
 		c + httpYAML + sd + "      prefix: A-\n":                                                                                        `namespaces[0].prefix: "A-" is not the start of a server's name`,
-		c + httpYAML + "server_discovery:\n  namespaces:\n    - namespace: a\n      prefix: x-\n    - namespace: b\n      prefix: x-\n": `a and b have the same prefix "x-"`,
-		c + httpYAML + sd + "  selector: \"a in (b)\"\n":                                                                                "server_discovery.selector",
-		c + httpYAML + sd + "  selector: \"=b\"\n":                                                                                      "server_discovery.selector",
+		c + httpYAML + "server_discovery:\n  namespaces:\n    - namespace: a\n      prefix: x-\n    - namespace: b\n      prefix: x-\n": `the prefixes of a ("x-") and b ("x-") overlap`,
+		// The defaults of team and team-a: "team-" starts "team-a-".
+		c + httpYAML + "server_discovery:\n  namespaces:\n    - namespace: team\n    - namespace: team-a\n":             `the prefixes of team ("team-") and team-a ("team-a-") overlap`,
+		c + httpYAML + "server_discovery:\n  namespaces:\n    - namespace: team-a\n    - namespace: team\n":             `the prefixes of team-a ("team-a-") and team ("team-") overlap`,
+		c + httpYAML + "server_discovery:\n  namespaces:\n    - namespace: a\n    - namespace: b\n      prefix: \"\"\n": `overlap`,
+		c + httpYAML + sd + "  selector: \"a in (b)\"\n":                                                                "server_discovery.selector",
+		c + httpYAML + sd + "  selector: \"=b\"\n":                                                                      "server_discovery.selector",
 	} {
 		if _, err := LoadGateway(writeFile(t, t.TempDir(), "gateway.yaml", content)); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%q: %v, want %q", content, err, want)
