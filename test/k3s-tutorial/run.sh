@@ -131,12 +131,12 @@ check_approval() {
 
 	# The call waits for a decision, with its instance's pod running.
 	for _ in $(seq 120); do
-		kubectl -n mcp-instances get pods --no-headers 2>/dev/null | grep -q ' Running ' && break
+		kubectl -n mcp-instances get pods --no-headers 2>/dev/null | grep ' Running ' >/dev/null && break
 		# shellcheck disable=SC2154 # set by the generated script
 		kill -0 "$CI_BG_approval" 2>/dev/null || fail "the call to echo-stdio ended without a decision: $(out approval)"
 		sleep 2
 	done
-	kubectl -n mcp-instances get pods --no-headers | grep -q ' Running ' || fail "no instance pod for echo-stdio"
+	kubectl -n mcp-instances get pods --no-headers | grep ' Running ' >/dev/null || fail "no instance pod for echo-stdio"
 	pass "echo-stdio runs in a pod of its own while the call waits"
 
 	# The console sends the browser to Keycloak's login form.
