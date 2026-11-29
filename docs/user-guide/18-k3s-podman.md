@@ -584,9 +584,27 @@ kubectl -n kube-system rollout restart deploy/coredns
 From the pods, the host's address leads to the ports it publishes:
 Keycloak's 443 from chapter 15.
 
-**The certificate.** If Keycloak's certificate comes from a CA the
-gateway's image does not trust, such as your own, give the gateway the
-CA in a Secret, and name it for this issuer with `ca_file`:
+**The certificate.** The gateway checks Keycloak's certificate
+(chapter 15, `/etc/keycloak/tls/cert.pem` on the Keycloak host) against
+the CAs its image trusts. What signed it decides whether it needs more:
+
+| Keycloak's certificate | `ca.pem` below |
+|---|---|
+| From a public CA (Let's Encrypt and the like) | none: skip the Secret and `ca_file` |
+| From your company's or your own CA | that CA's certificate, the file you install in `/etc/pki/trust/anchors` on hosts that trust it |
+| Self-signed | the certificate itself: `cp /etc/keycloak/tls/cert.pem ca.pem` |
+
+To see which it is, and to check a `ca.pem` before giving it to the
+gateway, run this from the host:
+
+```bash
+openssl s_client -connect idp.example.com:443 -servername idp.example.com </dev/null 2>/dev/null |
+    openssl x509 -noout -subject -issuer      # subject = issuer: self-signed
+curl -sS --cacert ca.pem https://idp.example.com/realms/mcp/.well-known/openid-configuration >/dev/null && echo trusted
+```
+
+Then put the CA in a Secret, and name it for this issuer with
+`ca_file` (below):
 
 ```bash
 kubectl -n mcp-gateway create secret generic keycloak-ca --from-file=ca.crt=ca.pem
