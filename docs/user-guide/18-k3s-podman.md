@@ -241,7 +241,7 @@ until the node is ready:
 
 <!-- ci: run -->
 ```bash
-until podman exec k3s-server kubectl get nodes 2>/dev/null | grep -q ' Ready '; do sleep 5; done
+until podman exec k3s-server kubectl get nodes 2>/dev/null | grep ' Ready ' >/dev/null; do sleep 5; done
 podman exec k3s-server kubectl get nodes
 ```
 
@@ -461,7 +461,7 @@ the issuer that the gateway is configured with in step 7:
 <!-- ci: run keycloak -->
 ```bash
 curl -sS --cacert ~/mcp/ca.pem --resolve k3s-host.example.com:9444:192.0.2.10 \
-    https://k3s-host.example.com:9444/realms/mcp/.well-known/openid-configuration | head -c 120; echo
+    https://k3s-host.example.com:9444/realms/mcp/.well-known/openid-configuration | cut -c1-120
 ```
 
 ```
