@@ -21,7 +21,10 @@ runs:
   through and whose calls to `echo-stdio` wait until an operator approves
   them in the console.
 
-Every step is a command to paste, run as root on the host. The commands
+Every step is a command to paste, run as root on the host. A block
+whose first line names a file, such as `# ~/mcp/keycloak.yaml`, is that
+file: save it under that name, with an editor or with
+`cat >~/mcp/keycloak.yaml`, paste, then Ctrl-D. The commands and files
 assume the host's name and address below; replace them where they occur.
 
 | | Here |

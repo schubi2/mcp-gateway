@@ -23,7 +23,7 @@ import sys
 
 MARK = re.compile(r"^<!-- ci: (run|background|file)(?: ([a-z0-9-]+))? -->$")
 FENCE = re.compile(r"^```([a-z]*)$")
-TARGET = re.compile(r"^# (~/\S+)")
+TARGET = re.compile(r"^# (~/[^\s:]+)")
 
 
 def blocks(lines):
