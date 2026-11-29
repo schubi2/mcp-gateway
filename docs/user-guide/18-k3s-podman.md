@@ -26,7 +26,7 @@ values render, and the configuration they give passes
 host (SLES 16 / SL Micro 6.2)
 └── Podman pod "k3s"          10.89.10.10 on the network "k3s"
     ├── publishes 6443  → k3s's API server   (kubectl, helm)
-    ├── publishes 8443  → 443 of the node     (the gateway, via ServiceLB)
+    ├── publishes 9443  → 443 of the node     (the gateway, via ServiceLB)
     └── container "k3s-server"   rancher/k3s, privileged, data on the volume k3s-data
         └── Kubernetes
             ├── mcp-gateway     the gateway's pod (gateway, OPA, policy-render)
@@ -43,8 +43,10 @@ host (SLES 16 / SL Micro 6.2)
   which exposes a Service of type `LoadBalancer` on the node.
 - **Traefik**, k3s's ingress, is turned off. The gateway's listener
   serves TLS itself, and ServiceLB puts its Service on port 443 of the
-  node, which the pod publishes as 8443 on the host. Your certificate
-  reaches the agents unchanged.
+  node, which the pod publishes as 9443 on the host. Your certificate
+  reaches the agents unchanged. Not 8443: that is the port a gateway
+  installed from the packages usually listens on (`http.listen`,
+  chapter 3), and a pod whose port is taken does not start.
 - **No identity provider** for people at first. Agents authenticate
   with the cluster's ServiceAccount tokens. For people, approvals and
   the console, add Keycloak afterwards ("People, approvals and the
@@ -115,7 +117,7 @@ the gateway's port to agents on other hosts. Open the API server's
 port only if you run `kubectl` from another host:
 
 ```bash
-firewall-cmd --permanent --add-port=8443/tcp
+firewall-cmd --permanent --add-port=9443/tcp
 firewall-cmd --permanent --add-port=6443/tcp       # optional
 firewall-cmd --reload
 ```
@@ -144,9 +146,9 @@ Subnet=10.89.10.0/24
 [Pod]
 PodName=k3s
 Network=k3s.network
-# The API server, and the node's 443 (ServiceLB) as the host's 8443.
+# The API server, and the node's 443 (ServiceLB) as the host's 9443.
 PublishPort=6443:6443
-PublishPort=8443:443
+PublishPort=9443:443
 PodmanArgs=--hostname=k3s --ip=10.89.10.10
 ```
 
@@ -199,7 +201,7 @@ podman ps --pod
 ```bash
 podman network create --subnet 10.89.10.0/24 k3s
 podman pod create --name k3s --hostname k3s --network k3s --ip 10.89.10.10 \
-    --publish 6443:6443 --publish 8443:443
+    --publish 6443:6443 --publish 9443:443
 podman volume create k3s-data
 podman run -d --name k3s-server --pod k3s --privileged \
     --tmpfs /run --tmpfs /var/run --ulimit nofile=65535:65535 \
@@ -410,9 +412,9 @@ config:
     issuer: null
     scopes: null
     # The URL agents outside the cluster use, ending in /mcp.
-    audience: https://k3s-host.example.com:8443/mcp
+    audience: https://k3s-host.example.com:9443/mcp
 service:
-  # ServiceLB puts it on the node's 443, which the pod publishes as 8443.
+  # ServiceLB puts it on the node's 443, which the pod publishes as 9443.
   type: LoadBalancer
   port: 443
 servers:
@@ -460,15 +462,15 @@ is expected while there is no identity provider for people (step 9).
 ## 7. An agent's first call
 
 A token of `demo-agent` for the gateway's audience, and the MCP
-handshake by hand, from the host or any machine that reaches port 8443.
+handshake by hand, from the host or any machine that reaches port 9443.
 Without DNS for the name, `--resolve` points it at the address:
 
 ```bash
 cd ~/mcp
 token=$(kubectl -n agents create token demo-agent --audience mcp-gateway --duration 10m)
-url=https://k3s-host.example.com:8443/mcp/echo
+url=https://k3s-host.example.com:9443/mcp/echo
 mcp() {   # mcp BODY [SESSION]: one request, the answer on stdout
-    curl -sS --cacert tls.crt --resolve k3s-host.example.com:8443:192.0.2.10 \
+    curl -sS --cacert tls.crt --resolve k3s-host.example.com:9443:192.0.2.10 \
         -D headers -H "Authorization: Bearer $token" \
         -H 'Content-Type: application/json' -H 'Accept: application/json' \
         ${2:+-H "Mcp-Session-Id: $2" -H "MCP-Protocol-Version: 2025-06-18"} \
@@ -532,7 +534,7 @@ rbac:
 helm -n mcp-gateway upgrade mcp-gateway ~/mcp/mcp-gateway-2.1.0/deploy/helm/mcp-gateway -f ~/mcp/values-k3s.yaml
 ```
 
-With `url=https://k3s-host.example.com:8443/mcp/echo-stdio`, step 7's
+With `url=https://k3s-host.example.com:9443/mcp/echo-stdio`, step 7's
 calls go to a new pod:
 
 ```bash
@@ -552,7 +554,7 @@ ServiceAccount tokens:
 config:
   http:
     issuer: https://idp.example.com/realms/mcp
-    audience: https://k3s-host.example.com:8443/mcp
+    audience: https://k3s-host.example.com:9443/mcp
     scopes: [mcp]
   approvals:
     page:
@@ -564,10 +566,10 @@ rbac:
 ```
 
 - Register the console's client with the redirect URI
-  `https://k3s-host.example.com:8443/approvals/callback`.
+  `https://k3s-host.example.com:9443/approvals/callback`.
 - A permission with `require_approval: true` makes the agent's call
   wait.
-- Operators decide on `https://k3s-host.example.com:8443/approvals/`
+- Operators decide on `https://k3s-host.example.com:9443/approvals/`
   and see the gateway on `/console/` (chapter 16, step 6; chapter 7).
 - The gateway's pod must reach the identity provider. A host name that
   only the host's `/etc/hosts` knows is unknown to the cluster's DNS;
@@ -594,13 +596,14 @@ cluster.
 
 | You see | Look at |
 |---|---|
+| `A dependency job for k3s-server.service failed` | `systemctl status k3s-pod.service`, `journalctl -u k3s-pod.service`: `podman pod start` fails (status 125) when a published port is taken. `ss -ltnp \| grep -E ':(6443\|9443)\b'` names the program that holds it; publish another host port in `k3s.pod` (and use it in steps 6 to 9) |
 | `k3s-server.service` fails at once | `journalctl -u k3s-server.service`. `kubelet is configured to not run on a host using cgroup v1`: cgroup v2 (step 1). `operation not permitted` on rlimits: the `Ulimit=` line on a host that forbids it |
 | The node stays `NotReady`, pods stay `ContainerCreating` | `kubectl describe pod -n kube-system <pod>`. An image that does not pull (the host's proxy or registry access: Podman's proxy variables reach the container, containerd uses them). A missing kernel module named in `podman logs k3s-server`: add it to `/etc/modules-load.d/k3s.conf` |
 | `kubectl` from the host: connection refused | `podman ps --pod`: the pod publishes 6443. The kubeconfig names `127.0.0.1:6443` |
 | The gateway's pod `ErrImageNeverPull` or `ImagePullBackOff` | `podman exec k3s-server crictl images`: the imported name must equal `image.repository:image.tag` (`localhost/mcp-gateway:2.1.0`) |
 | The pod is not ready | chapter 16, "When something does not work": `-c policy-render`, `-c opa`, `-c gateway` |
 | `EXTERNAL-IP` of the Service stays `<pending>` | `kubectl -n kube-system get pods \| grep svclb`: ServiceLB's pod. Another Service holds the node's 443 (Traefik, if `--disable=traefik` was left out) |
-| Port 8443 unreachable from other hosts | firewalld (step 1). After `firewall-cmd --reload`, Podman's port rules may be gone: `systemctl restart k3s-pod.service` |
+| Port 9443 unreachable from other hosts | firewalld (step 1). After `firewall-cmd --reload`, Podman's port rules may be gone: `systemctl restart k3s-pod.service` |
 | 401 for the agent | the token's audience (`--audience mcp-gateway`); the issuer (step 3) matches the chart's `clusterIssuer.issuer` |
 | The call is denied, the tool is not listed | the binding's name, `k8s:system:serviceaccount:<namespace>:<name>`; the audit record's reason |
 | A stdio server's instance does not start | `kubectl -n mcp-instances get pods`, `describe pod`: its image imported or pullable, the restricted Pod Security of the namespace |
