@@ -160,9 +160,10 @@ check_approval() {
 	page=$("${b[@]}" "https://$NAME:9443/approvals/$id")
 	grep -q 'echo-stdio' <<<"$page" || fail "the approval is not echo-stdio's: ${page:0:600}"
 	csrf=$(grep -o 'name="csrf" value="[^"]*"' <<<"$page" | head -1 | sed 's/.*value="//; s/"$//')
-	decided=$("${b[@]}" -H "Origin: https://$NAME:9443" --data-urlencode decision=approve \
+	# The page answers a decision with 303 to its inbox, which says what was done.
+	decided=$("${b[@]}" -L -H "Origin: https://$NAME:9443" --data-urlencode decision=approve \
 		--data-urlencode scope=once --data-urlencode "csrf=$csrf" "https://$NAME:9443/approvals/$id")
-	grep -q 'Done: approved' <<<"$decided" || fail "approve: ${decided:0:600}"
+	grep -q "Done: approved $id" <<<"$decided" || fail "approve: ${decided:0:600}"
 	pass "alice approves the call on the approval page"
 
 	# The call returns with the server's answer.
