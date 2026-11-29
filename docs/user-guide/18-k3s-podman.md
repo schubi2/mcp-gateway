@@ -465,12 +465,12 @@ curl -sS --cacert ~/mcp/ca.pem --resolve k3s-host.example.com:9444:192.0.2.10 \
 ## 6. The MCP server and the agent's account
 
 **The sources.** The gateway's Helm chart and the demo's MCP server come
-from the gateway's release 2.1.1:
+from the gateway's release 2.1.2:
 
 <!-- ci: run -->
 ```bash
 cd ~/mcp
-curl -fsSL https://github.com/sdrahn/mcp-gateway/archive/refs/tags/v2.1.1.tar.gz | tar -xz
+curl -fsSL https://github.com/sdrahn/mcp-gateway/archive/refs/tags/v2.1.2.tar.gz | tar -xz
 ```
 
 **The echo server.** `echo` is a small MCP server from the gateway's
@@ -483,7 +483,7 @@ from a registry.
 
 <!-- ci: run -->
 ```bash
-cd ~/mcp/mcp-gateway-2.1.1
+cd ~/mcp/mcp-gateway-2.1.2
 mkdir -p build
 podman run --rm -v "$PWD":/src:Z -w /src -e CGO_ENABLED=0 -e GOTOOLCHAIN=local \
     registry.suse.com/bci/golang:1.26 go build -o build/echo ./test/kind/echo
@@ -605,7 +605,7 @@ kubectl -n mcp-gateway create secret generic mcp-gateway-ca --from-file=ca.crt=c
 # ~/mcp/values.yaml
 image:
   repository: registry.opensuse.org/home/sdrahn/testing/containerfile/sdrahn/mcp-gateway
-  tag: 2.1.1
+  tag: 2.1.2
 secrets:
   # The demo CA, at /etc/mcp-gateway/secrets/mcp-gateway-ca/ca.crt.
   - name: mcp-gateway-ca
@@ -662,7 +662,7 @@ rbac:
 <!-- ci: run -->
 ```bash
 helm -n mcp-gateway upgrade --install mcp-gateway \
-    ~/mcp/mcp-gateway-2.1.1/deploy/helm/mcp-gateway -f ~/mcp/values.yaml
+    ~/mcp/mcp-gateway-2.1.2/deploy/helm/mcp-gateway -f ~/mcp/values.yaml
 kubectl -n mcp-gateway rollout status deploy/mcp-gateway --timeout=10m
 kubectl -n mcp-gateway get pods,svc
 ```
