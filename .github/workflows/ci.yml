@@ -24,6 +24,10 @@ jobs:
       # (0.12.0 and 0.12.1 shipped two programs built in the top directory).
       - name: Tree
         run: tools/check-tree
+      # The k3s tutorial runs the latest release: its image is OBS's latest
+      # build, and an older one is gone (packaging/suse/README.md).
+      - name: Tutorial's release
+        run: tools/check-tutorial
       - name: gofmt
         run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
       - run: go vet ./...

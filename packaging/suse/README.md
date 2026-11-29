@@ -66,6 +66,22 @@ builds anything and refuses a tag that fails it, and after publishing it
 downloads the files again and checks them against `SHA256SUMS` and `git
 archive` of the tag.
 
+After every release X.Y.Z, the change that brings its CHANGELOG.md
+section to main (as for 2.1.1, #482) also moves the k3s tutorial
+(`docs/user-guide/18-k3s-podman.md`) to it: the gateway's image tag, the
+sources it downloads and the chart's path. The tutorial's image is the
+one OBS builds from the packages, and OBS publishes the latest build
+only, so a tutorial left on the release before cannot pull its image
+(the `k3s-tutorial` job fails). `tools/check-tutorial`, which CI runs,
+fails until the tutorial names the release of the first section of
+CHANGELOG.md:
+
+```bash
+sed -i 's/2\.1\.1/2.1.2/g' docs/user-guide/18-k3s-podman.md   # e.g. after 2.1.2
+git diff docs/user-guide/18-k3s-podman.md   # only the gateway's release changed
+tools/check-tutorial
+```
+
 After a minor release X.Y.0, the change that moves main to X.(Y+1)
 also takes the release's configuration into `test/compat`
 (`test/compat/snapshot.sh vX.Y.0`, removing the older snapshot): the
