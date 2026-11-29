@@ -108,7 +108,7 @@ check_first_call() {
 	o=$(out first-call)
 	grep -q '"serverInfo"' <<<"$o" || fail "initialize: $o"
 	grep -q '"name":"echo"' <<<"$o" || fail "tools/list: $o"
-	grep -q '"text":"hello"' <<<"$o" || fail "tools/call: $o"
+	grep -q '"text":"echo: hello (call 1)"' <<<"$o" || fail "tools/call: $o"
 	pass "the agent's token: initialize, tools/list and tools/call through the gateway"
 }
 
@@ -167,7 +167,7 @@ check_approval() {
 
 	# The call returns with the server's answer.
 	wait "$CI_BG_approval" || fail "the call to echo-stdio: $(out approval)"
-	grep -q '"text":"approved by alice"' "$CI_OUT/approval.out" || fail "the approved call: $(out approval)"
+	grep -q '"text":"echo: approved by alice' "$CI_OUT/approval.out" || fail "the approved call: $(out approval)"
 	pass "the approved call returns echo-stdio's answer"
 }
 

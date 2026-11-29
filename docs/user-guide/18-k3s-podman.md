@@ -474,7 +474,8 @@ curl -fsSL https://github.com/sdrahn/mcp-gateway/archive/refs/tags/v2.1.0.tar.gz
 ```
 
 **The echo server.** `echo` is a small MCP server from the gateway's
-tests, with one tool, `echo`, which answers with the text it was given.
+tests, with one tool, `echo`, which answers with the text it was given
+(`echo: <text> (call <n>)`).
 It speaks MCP over HTTP, and with `-stdio` over its standard input and
 output. Build its image in SUSE's Go container, so the host needs no Go,
 and import it into the cluster's container runtime. Nothing pulls it
@@ -715,7 +716,7 @@ mcp echo '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"echo",
 
 - `initialize` answers with `serverInfo`, so the gateway took the token.
 - `tools/list` lists `echo`.
-- `tools/call` answers with `hello`.
+- `tools/call` answers with `echo: hello (call 1)`.
 
 The gateway's audit record of each decision names the agent:
 
@@ -777,7 +778,8 @@ kubectl -n mcp-instances get pods
    its arguments. Open it with *Decide*, choose *Approve* for this call
    (*once*), and confirm.
 
-In the second shell, the call returns with `approved by alice`. The
+In the second shell, the call returns with
+`echo: approved by alice (call 1)`. The
 gateway's audit records name the sign-in and the approval, with who
 gave it:
 
