@@ -545,35 +545,101 @@ It is gone after the idle timeout.
 
 ## 9. People, approvals and the console
 
-For people's agents, approvals and the console, add an identity
-provider. [Chapter 15](15-keycloak.md) runs Keycloak in a Podman container on this host or
-another one. Then set it in the values, alongside the cluster's
-ServiceAccount tokens:
+For people's agents, approvals and the console, the gateway needs an
+identity provider for people. This step assumes Keycloak is already
+running, set up as [chapter 15](15-keycloak.md) describes: on this host
+in a Podman container of its own, or on another host. Below,
+`idp.example.com` and the realm `mcp` stand for yours: replace them. With
+the placeholder left in, or a name the cluster cannot resolve, agents
+with ServiceAccount tokens still work, but people cannot sign in, and
+the console says that the gateway cannot reach its identity provider.
+
+**The cluster must resolve and reach its name.** The gateway's pod
+resolves names with the cluster's DNS (CoreDNS, `10.43.0.10`), which
+asks the host's resolvers, not the host's `/etc/hosts`. A name your DNS
+serves works as it is. A name that only `/etc/hosts` knows, or Keycloak
+on this host under a name of its own, needs an entry in CoreDNS. k3s
+reads it from the ConfigMap `coredns-custom`:
 
 ```yaml
+# ~/mcp/coredns-custom.yaml: kubectl apply -f ~/mcp/coredns-custom.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: coredns-custom, namespace: kube-system}
+data:
+  # A server block of its own for the name: the host's address.
+  idp.server: |
+    idp.example.com:53 {
+        hosts {
+            192.0.2.10 idp.example.com
+        }
+    }
+```
+
+```bash
+kubectl apply -f ~/mcp/coredns-custom.yaml
+kubectl -n kube-system rollout restart deploy/coredns
+```
+
+From the pods, the host's address leads to the ports it publishes:
+Keycloak's 443 from chapter 15.
+
+**The certificate.** If Keycloak's certificate comes from a CA the
+gateway's image does not trust, such as your own, give the gateway the
+CA in a Secret, and name it for this issuer with `ca_file`:
+
+```bash
+kubectl -n mcp-gateway create secret generic keycloak-ca --from-file=ca.crt=ca.pem
+```
+
+**The values.** Add them to `values-k3s.yaml`. The issuer people sign
+in with is listed first, and the chart adds the cluster's ServiceAccount
+issuer after it, so agents keep their tokens:
+
+```yaml
+secrets:
+  - name: keycloak-ca            # with a private CA only
 config:
   http:
-    issuer: https://idp.example.com/realms/mcp
+    issuer: null
+    scopes: null
     audience: https://k3s-host.example.com:9443/mcp
-    scopes: [mcp]
+    issuers:
+      - issuer: https://idp.example.com/realms/mcp
+        ca_file: /etc/mcp-gateway/secrets/keycloak-ca/ca.crt   # with a private CA only
+        scopes: [mcp]
   approvals:
     page:
       client_id: mcp-gateway-console
 rbac:
-  # ...
+  # ... as above, and who decides:
   approvers:
     default: ["remote-group:ops"]
 ```
 
-- Register the console's client with the redirect URI
-  `https://k3s-host.example.com:9443/approvals/callback`.
+With a certificate from a public CA, `http.issuer:
+https://idp.example.com/realms/mcp` and `scopes: [mcp]` do the same
+without `issuers`, `ca_file` or the Secret.
+
+```bash
+helm -n mcp-gateway upgrade mcp-gateway ~/mcp/mcp-gateway-2.1.0/deploy/helm/mcp-gateway -f ~/mcp/values-k3s.yaml
+kubectl -n mcp-gateway rollout status deploy/mcp-gateway
+kubectl -n mcp-gateway exec deploy/mcp-gateway -c gateway -- \
+    mcp-gateway-admin doctor --config /etc/mcp-gateway/config/gateway.yaml
+```
+
+The doctor's identity provider checks pass for both issuers. A
+`no such host` names a name CoreDNS does not know (above). `certificate
+signed by unknown authority` means the CA is missing.
+
+**Then:**
+
+- In Keycloak, register the console's client with the redirect URI
+  `https://k3s-host.example.com:9443/approvals/callback` (chapter 15).
 - A permission with `require_approval: true` makes the agent's call
   wait.
 - Operators decide on `https://k3s-host.example.com:9443/approvals/`
   and see the gateway on `/console/` (chapter 16, step 6; chapter 7).
-- The gateway's pod must reach the identity provider. A host name that
-  only the host's `/etc/hosts` knows is unknown to the cluster's DNS;
-  use a name your DNS resolves.
 
 ## Day to day
 
@@ -603,6 +669,7 @@ cluster.
 | The gateway's pod `ErrImageNeverPull` or `ImagePullBackOff` | `podman exec k3s-server crictl images`: the imported name must equal `image.repository:image.tag` (`localhost/mcp-gateway:2.1.0`) |
 | The pod is not ready | chapter 16, "When something does not work": `-c policy-render`, `-c opa`, `-c gateway` |
 | `EXTERNAL-IP` of the Service stays `<pending>` | `kubectl -n kube-system get pods \| grep svclb`: ServiceLB's pod. Another Service holds the node's 443 (Traefik, if `--disable=traefik` was left out) |
+| The console: `The gateway cannot reach its identity provider` | the issuer's URL in the values (not the placeholder `idp.example.com`). `lookup … on 10.43.0.10:53: no such host`: the cluster's DNS does not know the name (step 9, `coredns-custom`). `x509` errors: the CA (step 9, `ca_file`) |
 | Port 9443 unreachable from other hosts | firewalld (step 1). After `firewall-cmd --reload`, Podman's port rules may be gone: `systemctl restart k3s-pod.service` |
 | 401 for the agent | the token's audience (`--audience mcp-gateway`); the issuer (step 3) matches the chart's `clusterIssuer.issuer` |
 | The call is denied, the tool is not listed | the binding's name, `k8s:system:serviceaccount:<namespace>:<name>`; the audit record's reason |
