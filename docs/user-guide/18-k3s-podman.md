@@ -260,6 +260,8 @@ export KUBECONFIG=~/.kube/config
 curl -fsSL https://get.helm.sh/helm-v3.22.1-linux-amd64.tar.gz | tar -xz -C /tmp
 install -m 0755 /tmp/linux-amd64/helm /usr/local/bin/helm
 
+# k3s creates its system Deployments just after the node is ready.
+until kubectl -n kube-system get deployment coredns local-path-provisioner metrics-server >/dev/null 2>&1; do sleep 2; done
 kubectl -n kube-system wait --for=condition=Available deployment --all --timeout=5m
 helm version --short
 ```
