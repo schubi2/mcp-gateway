@@ -33,11 +33,18 @@ NAME=k3s-host.example.com
 export KUBECONFIG=$HOME/.kube/config
 
 CI_CUR=
+# The job's own output: a step that fails exits with its output still
+# redirected to its file (extract.py), which the report must not go to.
+exec 3>&1 4>&2
+# Which command failed, wherever its output went (-E: in functions too).
+set -E
+trap 'echo "FAIL: line $LINENO: $BASH_COMMAND" >&4' ERR
 cleanup() {
 	status=$?
 	set +e
+	exec 1>&3 2>&4
 	if [ "$status" != 0 ]; then
-		echo "--- FAILED in step ${CI_CUR:-before the first}" >&2
+		echo "--- FAILED in step ${CI_CUR:-before the first} (exit status $status)" >&2
 		[ -n "$CI_CUR" ] && [ -f "$CI_OUT/$CI_CUR.out" ] && tail -40 "$CI_OUT/$CI_CUR.out" >&2
 		if [ -x /usr/local/bin/kubectl ] && [ -f "$KUBECONFIG" ]; then
 			echo "--- pods" >&2
