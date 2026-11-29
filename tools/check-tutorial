@@ -1,0 +1,51 @@
+#!/bin/sh
+# check-tutorial: check that the k3s tutorial
+# (docs/user-guide/18-k3s-podman.md) runs the latest release: the
+# gateway's image tag, the sources it downloads and the chart's path must
+# name the release of the first "## vX.Y.Z" section of CHANGELOG.md
+# (pre-releases such as v1.0.0-rc1 aside). The tutorial pins a release
+# because its image comes from OBS, which publishes the latest build
+# only, so a tutorial left on an older release cannot pull its image.
+# The change that brings a release's CHANGELOG section to main moves the
+# tutorial to it (packaging/suse/README.md, "Releases"). CI runs it on
+# every change; on a branch without the tutorial (release-X.Y) there is
+# nothing to check:
+#
+#   tools/check-tutorial [<commit>]
+#
+# Each mismatch is printed; the exit status is 1 if there is one.
+set -eu
+
+rev=${1:-HEAD}
+doc=docs/user-guide/18-k3s-podman.md
+if ! git cat-file -e "$rev:$doc" 2>/dev/null; then
+	echo "check-tutorial: $rev has no $doc: nothing to check"
+	exit 0
+fi
+latest=$(git show "$rev:CHANGELOG.md" |
+	sed -n 's/^## v\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\) .*/\1/p' | head -1)
+if [ -z "$latest" ]; then
+	echo "check-tutorial: CHANGELOG.md names no release" >&2
+	exit 1
+fi
+
+# The places that name the gateway's release, as the tutorial writes them.
+found=$(git show "$rev:$doc" | grep -oE \
+	"from the gateway's release [0-9]+\.[0-9]+\.[0-9]+|refs/tags/v[0-9]+\.[0-9]+\.[0-9]+\.tar\.gz|mcp-gateway-[0-9]+\.[0-9]+\.[0-9]+|^  tag: [0-9]+\.[0-9]+\.[0-9]+" || true)
+
+failed=0
+for what in "from the gateway's release " "refs/tags/v" "mcp-gateway-" "  tag: "; do
+	if ! printf '%s\n' "$found" | grep -qF "$what"; then
+		echo "check-tutorial: $doc: no \"${what}X.Y.Z\": the check is out of date with the tutorial" >&2
+		failed=1
+	fi
+done
+for v in $(printf '%s\n' "$found" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | sort -u); do
+	[ "$v" = "$latest" ] && continue
+	printf '%s\n' "$found" | grep -F "$v" | sed 's/^ *//' | while read -r where; do
+		echo "check-tutorial: $doc names $v in \"$where\", not the latest release $latest" >&2
+	done
+	failed=1
+done
+[ "$failed" = 0 ] || exit 1
+echo "check-tutorial: $doc runs $latest"
