@@ -465,12 +465,12 @@ curl -sS --cacert ~/mcp/ca.pem --resolve k3s-host.example.com:9444:192.0.2.10 \
 ## 6. The MCP server and the agent's account
 
 **The sources.** The gateway's Helm chart and the demo's MCP server come
-from the gateway's release 2.1.1:
+from the gateway's release 2.1.2:
 
 <!-- ci: run -->
 ```bash
 cd ~/mcp
-curl -fsSL https://github.com/sdrahn/mcp-gateway/archive/refs/tags/v2.1.1.tar.gz | tar -xz
+curl -fsSL https://github.com/sdrahn/mcp-gateway/archive/refs/tags/v2.1.2.tar.gz | tar -xz
 ```
 
 **The echo server.** `echo` is a small MCP server from the gateway's
@@ -483,7 +483,7 @@ from a registry.
 
 <!-- ci: run -->
 ```bash
-cd ~/mcp/mcp-gateway-2.1.1
+cd ~/mcp/mcp-gateway-2.1.2
 mkdir -p build
 podman run --rm -v "$PWD":/src:Z -w /src -e CGO_ENABLED=0 -e GOTOOLCHAIN=local \
     registry.suse.com/bci/golang:1.26 go build -o build/echo ./test/kind/echo
@@ -572,28 +572,28 @@ That is a test project, which suits a demo. The cluster pulls the image
 itself in this step.
 
 **The certificate and the CA.** The gateway's listener uses the demo's
-certificate. Its HTTPS clients must trust the demo CA: the gateway
-fetches Keycloak's keys, and the console signs people in at Keycloak.
-The demo puts `ca.pem` in place of the image's list of trusted CAs, a
-Secret mounted over `/var/lib/ca-certificates`. The gateway then trusts
-the demo CA and nothing else. The demo needs no other CA, but this is
-another shortcut, not a way to configure a gateway.
+certificate. The gateway must also trust the demo CA when it talks to
+Keycloak: it fetches Keycloak's keys, and the console signs people in
+there. The CA goes into a Secret, which the chart mounts for the
+gateway, and the values name it as Keycloak's `ca_file`. The gateway
+trusts it for Keycloak only, besides the CAs of its image.
 
 <!-- ci: run -->
 ```bash
 cd ~/mcp
 kubectl create namespace mcp-gateway
 kubectl -n mcp-gateway create secret tls mcp-gateway-tls --cert tls.crt --key tls.key
-kubectl -n mcp-gateway create secret generic mcp-gateway-trust --from-file=ca-bundle.pem=ca.pem
+kubectl -n mcp-gateway create secret generic mcp-gateway-ca --from-file=ca.crt=ca.pem
 ```
 
 **The values** for the gateway's Helm chart:
 
 - the image;
-- the trust Secret;
-- the two identity providers. Keycloak is for people, with
-  `http.issuer`. The cluster's ServiceAccount tokens are for agents,
-  which the chart adds by itself;
+- the CA's Secret, mounted at `/etc/mcp-gateway/secrets/mcp-gateway-ca`;
+- the two identity providers, in `http.issuers`. Keycloak, for people,
+  comes first, with the demo CA as its `ca_file`: the first is the one
+  people sign in with. The chart adds the cluster's ServiceAccount
+  tokens, for agents, after it;
 - the console's client and the approval timeout;
 - the Service on port 9443;
 - the two servers;
@@ -605,16 +605,21 @@ kubectl -n mcp-gateway create secret generic mcp-gateway-trust --from-file=ca-bu
 # ~/mcp/values.yaml
 image:
   repository: registry.opensuse.org/home/sdrahn/testing/containerfile/sdrahn/mcp-gateway
-  tag: 2.1.1
+  tag: 2.1.2
 secrets:
-  # The demo CA as the gateway's list of trusted CAs (above).
-  - name: mcp-gateway-trust
-    mountPath: /var/lib/ca-certificates
+  # The demo CA, at /etc/mcp-gateway/secrets/mcp-gateway-ca/ca.crt.
+  - name: mcp-gateway-ca
 config:
   http:
-    # People sign in with Keycloak; its tokens carry the scope mcp.
-    issuer: https://k3s-host.example.com:9444/realms/mcp
-    scopes: [mcp]
+    # No http.issuer and no scopes of the chart's defaults: the issuers
+    # below, the first of them the one people sign in with.
+    issuer: null
+    scopes: null
+    issuers:
+      # Keycloak, trusted with the demo CA; its tokens carry the scope mcp.
+      - issuer: https://k3s-host.example.com:9444/realms/mcp
+        ca_file: /etc/mcp-gateway/secrets/mcp-gateway-ca/ca.crt
+        scopes: [mcp]
     # The URL agents use, ending in /mcp.
     audience: https://k3s-host.example.com:9443/mcp
   approvals:
@@ -657,7 +662,7 @@ rbac:
 <!-- ci: run -->
 ```bash
 helm -n mcp-gateway upgrade --install mcp-gateway \
-    ~/mcp/mcp-gateway-2.1.1/deploy/helm/mcp-gateway -f ~/mcp/values.yaml
+    ~/mcp/mcp-gateway-2.1.2/deploy/helm/mcp-gateway -f ~/mcp/values.yaml
 kubectl -n mcp-gateway rollout status deploy/mcp-gateway --timeout=10m
 kubectl -n mcp-gateway get pods,svc
 ```
@@ -815,7 +820,7 @@ That is the whole demo.
 | Keycloak's pod is not ready | `kubectl -n keycloak logs deploy/keycloak`: the certificate's Secret `keycloak-tls` (step 5), or the realm's JSON |
 | The gateway's pod is not ready | `kubectl -n mcp-gateway logs deploy/mcp-gateway`, with `-c policy-render`, `-c opa` and `-c gateway`. The gateway names a configuration it refuses |
 | The doctor: Keycloak's keys cannot be fetched, `no such host` | the host's name in CoreDNS (step 4): `kubectl -n kube-system get configmap coredns-custom -o yaml` |
-| The doctor or the console: `x509: certificate signed by unknown authority` | the Secret `mcp-gateway-trust` (step 7) must hold `ca.pem` of step 4 |
+| The doctor or the console: `x509: certificate signed by unknown authority` | the Secret `mcp-gateway-ca` (step 7) must hold `ca.pem` of step 4, and Keycloak's `ca_file` in `values.yaml` must name it |
 | `EXTERNAL-IP` stays `<pending>` | `kubectl -n kube-system get pods \| grep svclb`: another Service holds the port (Traefik, if `--disable=traefik` was left out) |
 | Ports 9443 or 9444 unreachable from other computers | firewalld (step 1). After `firewall-cmd --reload`, Podman's port rules may be gone: `systemctl restart k3s-pod.service` |
 | `401` for the agent | the token's audience (`--audience mcp-gateway`) |
