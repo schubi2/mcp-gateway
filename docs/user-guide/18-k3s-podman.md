@@ -37,10 +37,16 @@ The name does not need to be in your DNS. The cluster learns it in
 step 4, and the computer whose browser you use needs it in its
 `/etc/hosts` (step 10).
 
-*This tutorial runs in the project's CI on every change
-(`test/k3s-tutorial`), on Ubuntu with Podman 4.9 instead of SLES. That
-run uses the commands of the box "Without systemd" in step 2 in place of
-the Quadlet files, and does in a script what step 10 does in a browser.*
+*Status: tested. The project's CI runs this tutorial as written on every
+change (`test/k3s-tutorial`), from the first command to alice's approval,
+and fails if a step fails or does not show what the tutorial says it
+shows. It runs on Ubuntu 24.04 with Podman 4.9 instead of SLES, so it
+uses the commands of the box "Without systemd" in step 2 in place of the
+Quadlet files, and a script does what step 10 does in a browser. The
+tutorial follows the gateway's latest release, which CI checks too
+(`tools/check-tutorial`): the image of an older one is gone. The Quadlet
+files of step 2 have run on SL Micro 6.2. CI does not cover them, SLES 16
+itself or a real browser: tell the project what differs there.*
 
 ## What you build
 
