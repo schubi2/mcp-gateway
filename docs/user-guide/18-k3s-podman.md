@@ -46,9 +46,11 @@ Quadlet files, and a script does what step 10 does in a browser. The
 tutorial follows the gateway's latest release, which CI checks too
 (`tools/check-tutorial`): the image of an older one is gone. The whole
 tutorial, with the Quadlet files of step 2 and alice's approval in a
-real browser, has run on SL Micro 6.2 with the gateway's release 2.1.2.
-CI covers neither the Quadlet files nor a real browser, and nobody has
-run the tutorial on SLES 16 yet: tell the project what differs there.*
+real browser, has been tested on SLES 16 and SL Micro 6.2 with the
+gateway's release 2.1.2: the two are one product, SL Micro with an
+immutable root filesystem, and step 1 shows the one place where their
+commands differ. CI covers neither the Quadlet files nor a real browser:
+tell the project what differs on your host.*
 
 ## What you build
 
