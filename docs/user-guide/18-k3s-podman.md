@@ -44,9 +44,11 @@ shows. It runs on Ubuntu 24.04 with Podman 4.9 instead of SLES, so it
 uses the commands of the box "Without systemd" in step 2 in place of the
 Quadlet files, and a script does what step 10 does in a browser. The
 tutorial follows the gateway's latest release, which CI checks too
-(`tools/check-tutorial`): the image of an older one is gone. The Quadlet
-files of step 2 have run on SL Micro 6.2. CI does not cover them, SLES 16
-itself or a real browser: tell the project what differs there.*
+(`tools/check-tutorial`): the image of an older one is gone. The whole
+tutorial, with the Quadlet files of step 2 and alice's approval in a
+real browser, has run on SL Micro 6.2 with the gateway's release 2.1.2.
+CI covers neither the Quadlet files nor a real browser, and nobody has
+run the tutorial on SLES 16 yet: tell the project what differs there.*
 
 ## What you build
 
