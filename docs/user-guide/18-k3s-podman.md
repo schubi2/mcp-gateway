@@ -451,7 +451,7 @@ spec:
 ```bash
 cd ~/mcp
 kubectl apply -f keycloak.yaml
-kubectl -n keycloak create secret tls keycloak-tls --cert tls.crt --key tls.key
+kubectl -n keycloak create secret tls keycloak-tls --cert tls.crt --key tls.key --dry-run=client -o yaml | kubectl apply -f -
 kubectl -n keycloak rollout status deploy/keycloak --timeout=10m
 ```
 
@@ -587,14 +587,17 @@ certificate. The gateway must also trust the demo CA when it talks to
 Keycloak: it fetches Keycloak's keys, and the console signs people in
 there. The CA goes into a Secret, which the chart mounts for the
 gateway, and the values name it as Keycloak's `ca_file`. The gateway
-trusts it for Keycloak only, besides the CAs of its image.
+trusts it for Keycloak only, besides the CAs of its image. Run again,
+these commands replace the Secrets, as the one in step 5 does; a
+certificate made anew in step 4 needs them run again, and
+`kubectl -n mcp-gateway rollout restart deploy/mcp-gateway`.
 
 <!-- ci: run -->
 ```bash
 cd ~/mcp
-kubectl create namespace mcp-gateway
-kubectl -n mcp-gateway create secret tls mcp-gateway-tls --cert tls.crt --key tls.key
-kubectl -n mcp-gateway create secret generic mcp-gateway-ca --from-file=ca.crt=ca.pem
+kubectl create namespace mcp-gateway --dry-run=client -o yaml | kubectl apply -f -
+kubectl -n mcp-gateway create secret tls mcp-gateway-tls --cert tls.crt --key tls.key --dry-run=client -o yaml | kubectl apply -f -
+kubectl -n mcp-gateway create secret generic mcp-gateway-ca --from-file=ca.crt=ca.pem --dry-run=client -o yaml | kubectl apply -f -
 ```
 
 **The values** for the gateway's Helm chart:
@@ -832,7 +835,8 @@ That is the whole demo.
 | `kubectl`: connection refused | `podman ps --pod`: the pod publishes 6443, and the kubeconfig names `127.0.0.1:6443`. In a new shell: `export KUBECONFIG=~/.kube/config` |
 | Keycloak's pod is not ready | `kubectl -n keycloak logs deploy/keycloak`: the certificate's Secret `keycloak-tls` (step 5), or the realm's JSON |
 | The gateway's pod is not ready | `kubectl -n mcp-gateway logs deploy/mcp-gateway`, with `-c policy-render`, `-c opa` and `-c gateway`. The gateway names a configuration it refuses |
-| The doctor: Keycloak's keys cannot be fetched, `no such host` | the host's name in CoreDNS (step 4): `kubectl -n kube-system get configmap coredns-custom -o yaml` |
+| The doctor: Keycloak's keys cannot be fetched, `no such host` or `server misbehaving` | the host's name in CoreDNS (step 4): `kubectl -n kube-system get configmap coredns-custom -o yaml` must name the host's name twice and the pod's address `10.89.10.10`; after a change, `kubectl -n kube-system rollout restart deploy/coredns` |
+| The doctor: `the certificate does not name` the host | the Secret `mcp-gateway-tls` holds another certificate, such as one of an earlier try: `kubectl -n mcp-gateway get secret mcp-gateway-tls -o jsonpath='{.data.tls\.crt}' \| base64 -d \| openssl x509 -noout -ext subjectAltName`. Run step 7's Secret commands again, then restart the gateway |
 | The doctor or the console: `x509: certificate signed by unknown authority` | the Secret `mcp-gateway-ca` (step 7) must hold `ca.pem` of step 4, and Keycloak's `ca_file` in `values.yaml` must name it |
 | `EXTERNAL-IP` stays `<pending>` | `kubectl -n kube-system get pods \| grep svclb`: another Service holds the port (Traefik, if `--disable=traefik` was left out) |
 | On the host, `curl` to the host's own address and port 9443 or 9444 times out, while `127.0.0.1` answers | the host's address is on a bridge (`br0`): Podman's port rules do not answer the host there. Other computers reach that address: use `127.0.0.1` on the host, as the tutorial does |
