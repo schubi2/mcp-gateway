@@ -364,6 +364,27 @@ func TestToolNotesResult(t *testing.T) {
 	}
 }
 
+// An approvers key "<server>/<tool>" for a tool the server does not offer
+// never applies (the tool's requests follow the server's rules): the
+// doctor warns. Keys of other servers, the server's own key, a prompt's
+// and a resource's URI are not reported.
+func TestApproverKeysResult(t *testing.T) {
+	res := &inspect.Result{Tools: []inspect.Tool{{Name: "reset"}, {Name: "sync"}}, Prompts: []inspect.Item{{Name: "plan"}}}
+	ok := []byte(`{"approvers": {"default": ["self"], "env": ["remote-group:developers"], "env/reset": ["remote-group:operations"],
+		"env/plan": ["self"], "env/file:///x": ["self"], "other/rest": ["self"]}}`)
+	if r := approverKeysResult("env", ok, res); r != nil {
+		t.Fatalf("known keys: %+v", r)
+	}
+	if r := approverKeysResult("env", nil, res); r != nil {
+		t.Fatalf("no role data: %+v", r)
+	}
+	bad := []byte(`{"approvers": {"env/rest": ["remote-group:operations"], "env/reset": ["self"], "env/Sync": ["self"]}}`)
+	r := approverKeysResult("env", bad, res)
+	if r == nil || r.Status != doctor.Warn || r.Summary != "approvers keys name tools env does not offer: env/Sync, env/rest" {
+		t.Fatalf("unknown tools: %+v", r)
+	}
+}
+
 // approval_preview names tools the server offers, and previews it marks
 // read-only.
 func TestApprovalPreviewResult(t *testing.T) {

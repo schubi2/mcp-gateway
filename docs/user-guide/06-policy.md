@@ -471,12 +471,13 @@ separate check.
 
 ## Approver rules
 
-`approvers` maps a server name, or `default`, to a list of rules; the
-first key that exists applies (`<server>`, else `default`, else
-`["self"]`). A key that names no server never applies: with a typo
-such as `envv`, the requests it was meant for follow `default`'s
-rules, which may let more people decide. `mcp-gateway-admin doctor`
-warns about such keys (`approver keys`):
+`approvers` maps a server name, `<server>/<tool>`, or `default`, to a
+list of rules; the first key that exists applies (`<server>/<tool>`,
+else `<server>`, else `default`, else `["self"]`). A key whose server
+part names no server never applies: with a typo such as `envv` or
+`envv/run`, the requests it was meant for follow `default`'s rules,
+which may let more people decide. `mcp-gateway-admin doctor` warns
+about such keys (`approver keys`):
 
 | Rule | Who |
 |---|---|
@@ -519,6 +520,28 @@ approvers:
 
 (Keys are server names, not globs: `prod-*` above would only match a
 server literally named so. List servers individually.)
+
+A key `<server>/<tool>` names who may decide on that tool's requests,
+in place of the server's rules: one tool of a server can need someone
+else's decision than the others. It is a tool's (or a prompt's, a
+resource's) name, not a glob, and it applies to deciding (an approval,
+and the verdict on a review of that tool's calls) and to approval
+e-mail only. A key that names a tool the server does not offer, a typo
+such as `env/rest`, never applies: that tool's requests follow the
+server's rules, so `mcp-gateway-admin doctor` warns about it.
+
+Grants, instances, tasks, sessions and sign-ins follow the server's
+rules: who may see and revoke a grant of that tool is who may for the
+server. A per-tool approver who is not also in the server's rules can
+approve a request and its grant, but not see or revoke that grant
+afterwards; list them in both, as operations are below.
+
+```yaml
+approvers:
+  default: [self, 'role:admin']
+  env: ['remote-group:developers', 'remote-group:operations']
+  env/reset: ['remote-group:operations']   # only operations decide on env's reset
+```
 
 For high-risk servers, leave out `self`: then neither the requesting
 user nor their agent can approve the agent's calls.

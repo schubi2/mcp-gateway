@@ -55,6 +55,52 @@ test_per_server_rules if {
 	approvals.allow with input as {"approver": alice, "request": alice_req} with data.mcp.rbac as rbac
 }
 
+test_per_tool_rules if {
+	rbac := {"approvers": {"default": ["self", "user:dave"], "fs/write_file": ["group:dba"]}, "bindings": {}}
+	read_req := object.union(alice_req, {"name": "read_file"})
+	erin := {"name": "erin", "uid": 1005, "groups": ["dba"]}
+	dave := {"name": "dave", "uid": 1004, "groups": []}
+
+	# the tool's rules, in place of the server's (here the default's)
+	approvals.allow with input as {"approver": erin, "request": alice_req} with data.mcp.rbac as rbac
+	not approvals.allow with input as {"approver": alice, "request": alice_req} with data.mcp.rbac as rbac
+	not approvals.allow with input as {"approver": dave, "request": alice_req} with data.mcp.rbac as rbac
+	approvals.allow_without_self with input as {"approver": erin, "request": alice_req} with data.mcp.rbac as rbac
+
+	# another tool of the server keeps the server's rules
+	approvals.allow with input as {"approver": alice, "request": read_req} with data.mcp.rbac as rbac
+	approvals.allow with input as {"approver": dave, "request": read_req} with data.mcp.rbac as rbac
+	not approvals.allow with input as {"approver": erin, "request": read_req} with data.mcp.rbac as rbac
+
+	# the same tool name on another server is not named
+	db_req := object.union(alice_req, {"server": "db"})
+	approvals.allow with input as {"approver": dave, "request": db_req} with data.mcp.rbac as rbac
+	not approvals.allow with input as {"approver": erin, "request": db_req} with data.mcp.rbac as rbac
+}
+
+test_per_tool_rules_remote if {
+	rbac := {"approvers": {"fs": ["remote-group:developers", "remote-group:operations"], "fs/write_file": ["remote-group:operations"]}, "bindings": {}}
+	dev := {"name": "jo", "remote": true, "groups": ["developers"]}
+	ops := {"name": "kim", "remote": true, "groups": ["operations"]}
+	read_req := object.union(remote_req, {"name": "read_file"})
+	not approvals.allow with input as {"approver": dev, "request": remote_req} with data.mcp.rbac as rbac
+	approvals.allow with input as {"approver": ops, "request": remote_req} with data.mcp.rbac as rbac
+	approvals.allow with input as {"approver": dev, "request": read_req} with data.mcp.rbac as rbac
+}
+
+test_per_tool_rules_grants_follow_the_server if {
+	rbac := {"approvers": {"default": ["self"], "fs/write_file": ["group:dba"]}, "bindings": {}}
+	g := {"id": "g-1", "sub": "alice", "uid": 1001, "server": "fs", "tool": "write_file"}
+	approvals.manage_grant with input as {"approver": alice, "grant": g} with data.mcp.rbac as rbac
+	not approvals.manage_grant with input as {"approver": {"name": "erin", "uid": 1005, "groups": ["dba"]}, "grant": g} with data.mcp.rbac as rbac
+}
+
+test_per_tool_notify if {
+	rbac := {"approvers": {"default": ["self", "user:dave"], "fs/write_file": ["group:dba"]}, "bindings": {}}
+	approvals.notify == {"group:dba"} with input as {"request": alice_req} with data.mcp.rbac as rbac
+	approvals.notify == {"user:alice", "user:dave"} with input as {"request": object.union(alice_req, {"name": "read_file"})} with data.mcp.rbac as rbac
+}
+
 test_manage_grant if {
 	g := {"id": "g-1", "sub": "alice", "uid": 1001, "server": "fs", "tool": "write_file"}
 	approvals.manage_grant with input as {"approver": alice, "grant": g}

@@ -307,12 +307,19 @@ function renderRBAC() {
     box.append(el("div", { class: "card" },
                   el("h3", null, "Approvers"),
                   el("ul", { class: "permissions" },
-                     ...Object.entries(approvers).sort().map(([server, rules]) =>
-                         el("li", null, (server === "default" ? "default" : "server " + server) + ": " + rules.join(", "))))));
+                     ...Object.entries(approvers).sort().map(([key, rules]) =>
+                         el("li", null, approverKeyText(key) + ": " + rules.join(", "))))));
 
     box.append(scopesCard(rbac.scopes));
 
     document.getElementById("rbac-yaml").value = rbacShown ? rbacShown.yaml : "";
+}
+
+/* approverKeyText names a key of approvers (user guide chapter 6, "Approver
+ * rules"): "default", a server, or "<server>/<tool>", one tool of a server. */
+function approverKeyText(key) {
+    if (key === "default") return "default";
+    return (key.includes("/") ? "tool " : "server ") + key;
 }
 
 /* scopesCard shows the token scope ceilings (user guide chapter 6, "Token
