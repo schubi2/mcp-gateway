@@ -61,7 +61,7 @@ of SELinux (D26), the package holds the AppArmor tests,
 `test/sle15/run-tests.sh` in the source, at the same path and with the
 same options (`--disposable`, `--results DIR`) and results. It requires
 `mcp-gateway-apparmor`, `apparmor-parser`, `openssl`, `jq`, `curl`,
-`polkit` and `util-linux` instead of the SELinux tools; `opa`, which
+`gawk`, `polkit` and `util-linux` instead of the SELinux tools; `opa`, which
 SLES 15 does not ship, must be installed (`/usr/bin/opa`). Landlock
 must be in the LSM list (chapter 2 of the user guide, "SLES 15 SP7 and AppArmor").
 

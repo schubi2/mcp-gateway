@@ -6,7 +6,7 @@
 # run in it.
 FROM registry.suse.com/suse/sle15:15.7
 RUN zypper -n --gpg-auto-import-keys in --no-recommends \
-        systemd dbus-1 polkit sysuser-shadow shadow util-linux procps curl jq \
+        systemd dbus-1 polkit sysuser-shadow shadow util-linux procps curl jq gawk \
         apparmor-parser apparmor-abstractions openssl ca-certificates && \
     zypper -n clean -a
 COPY opa /usr/bin/opa
@@ -15,7 +15,7 @@ COPY rpms/ /tmp/rpms/
 RUN rpm -ivh --nodeps /tmp/rpms/mcp-gateway-2*.x86_64.rpm \
         /tmp/rpms/mcp-gateway-apparmor-*.rpm /tmp/rpms/mcp-gateway-fs-server-*.rpm \
         /tmp/rpms/mcp-gateway-exec-server-*.rpm /tmp/rpms/mcp-gateway-restarts-server-*.rpm \
-        /tmp/rpms/mcp-gateway-storage-server-*.rpm /tmp/rpms/mcp-gateway-profile-systemd-*.rpm \
+        /tmp/rpms/mcp-gateway-storage-server-*.rpm \
         /tmp/rpms/mcp-gateway-tools-*.rpm /tmp/rpms/mcp-gateway-tests-*.rpm && \
     rm -r /tmp/rpms
 STOPSIGNAL SIGRTMIN+3

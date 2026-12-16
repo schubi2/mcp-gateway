@@ -268,6 +268,7 @@ Requires:       %{name}-storage-server = %{version}
 Requires:       %{name}-tools = %{version}
 # What the tests run: jq and curl (the control API), polkit.
 Requires:       curl
+Requires:       gawk
 Requires:       jq
 Requires:       polkit
 Requires:       util-linux

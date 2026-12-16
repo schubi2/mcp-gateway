@@ -461,7 +461,10 @@ jobs:
           sudo podman build -t mcp-gateway-sle15 test/sle15
       - name: Boot it and run the test
         run: |
-          sudo podman run -d --name sle15 --privileged --systemd=always mcp-gateway-sle15
+          # apparmor=unconfined: systemd in the container unconfined, as on
+          # a host (in podman's profile, the gateway's profiles would
+          # refuse its signals).
+          sudo podman run -d --name sle15 --privileged --systemd=always --security-opt apparmor=unconfined mcp-gateway-sle15
           sudo podman exec sle15 systemctl is-system-running --wait || true
           sudo podman exec sle15 /usr/libexec/mcp-gateway/tests/run-tests.sh --disposable --results /root/results
       - name: Journal
