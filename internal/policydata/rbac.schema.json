@@ -29,7 +29,7 @@
       "additionalProperties": false
     },
     "approvers": {
-      "description": "Server name, or \"default\", to the rules naming who may decide on approvals.",
+      "description": "Server name, \"<server>/<tool>\" (that tool's requests, in place of the server's rules), or \"default\", to the rules naming who may decide on approvals.",
       "type": "object",
       "additionalProperties": {
         "type": "array",

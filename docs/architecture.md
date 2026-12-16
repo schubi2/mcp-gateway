@@ -2394,7 +2394,9 @@ look like they ask for secrets, §5.6.2).
 An optional `version` (1) names the format of the role data (D10).
 
 `approvers` maps a server name, or `default`, to the rules for who may
-decide on that server's approvals and manage its grants: `self`,
+decide on that server's approvals and manage its grants; a key
+`<server>/<tool>` names, in place of the server's, who may decide on
+that tool's approvals: `self`,
 `role:<role>`, `group:<group>`, `user:<user>` (§5.6.1). Without it, only
 `self` applies.
 

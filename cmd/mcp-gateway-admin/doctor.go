@@ -749,6 +749,11 @@ func (d *doctorRun) servers() []doctor.Result {
 		if r := toolNotesResult(name, b.ToolNotes, res.Tools); r != nil {
 			rs = append(rs, *r)
 		}
+		if !d.rbacBroken {
+			if r := approverKeysResult(name, d.rbac, res); r != nil {
+				rs = append(rs, *r)
+			}
+		}
 		if r := approvalPreviewResult(name, b.ApprovalPreview, res.Tools); r != nil {
 			rs = append(rs, *r)
 		}
@@ -800,6 +805,45 @@ func toolNotesResult(name string, notes map[string]string, tools []inspect.Tool)
 	return &doctor.Result{Check: "tool notes " + name, Status: doctor.Warn,
 		Summary: fmt.Sprintf("tool_notes name tools %s does not offer: %s", name, strings.Join(unknown, ", ")),
 		Details: []string{fmt.Sprintf("its tools: mcp-gateway-admin inspect --server %s; fix the names in its definition", name)}}
+}
+
+// approverKeysResult warns about approvers keys "<server>/<tool>" of
+// server name for a tool or prompt it does not offer (a typo, or a tool
+// of another version): such a key never matches, and that tool's
+// requests follow the server's rules without a word, so people the
+// key meant to leave out may decide on them. A key whose name is a
+// resource's URI is not checked: resources are not listed by name.
+func approverKeysResult(name string, rbac []byte, res *inspect.Result) *doctor.Result {
+	if len(rbac) == 0 {
+		return nil
+	}
+	var doc struct {
+		Approvers map[string][]string `json:"approvers"`
+	}
+	if json.Unmarshal(rbac, &doc) != nil {
+		return nil
+	}
+	offered := map[string]bool{}
+	for _, t := range res.Tools {
+		offered[t.Name] = true
+	}
+	for _, p := range res.Prompts {
+		offered[p.Name] = true
+	}
+	var unknown []string
+	for _, key := range slices.Sorted(maps.Keys(doc.Approvers)) {
+		item, ok := strings.CutPrefix(key, name+"/")
+		if ok && !offered[item] && !strings.Contains(item, "://") {
+			unknown = append(unknown, key)
+		}
+	}
+	if len(unknown) == 0 {
+		return nil
+	}
+	return &doctor.Result{Check: "approvers " + name, Status: doctor.Warn,
+		Summary: fmt.Sprintf("approvers keys name tools %s does not offer: %s", name, strings.Join(unknown, ", ")),
+		Details: []string{"such a key never applies: those tools' requests follow the rules of " + name,
+			fmt.Sprintf("its tools: mcp-gateway-admin inspect --server %s; fix the keys in the role data", name)}}
 }
 
 // approvalPreviewResult reports an approval_preview that names a tool

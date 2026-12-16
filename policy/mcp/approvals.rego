@@ -8,7 +8,8 @@
 # identified by the kernel (uid, user and group names) or signed in with
 # the identity provider on the page, never by the agent.
 #
-# data.mcp.rbac.approvers maps a server name, or "default", to rules:
+# data.mcp.rbac.approvers maps a server name, "<server>/<tool>", or
+# "default", to rules:
 #   "self"                 the principal themself (same local uid)
 #   "role:<role>"          approvers holding the role (data.mcp.rbac.bindings)
 #   "group:<group>"        members of a local group
@@ -21,7 +22,10 @@
 # maps to a local account, http.local_user_claim, is that account): a
 # remote approver without one never matches them by a name or group
 # that is also a local one's; it needs the remote- rules.
-# Without data.mcp.rbac.approvers, only "self" applies.
+# Without data.mcp.rbac.approvers, only "self" applies. A key
+# "<server>/<tool>" names who may decide on that tool's requests
+# (allow, allow_without_self, notify) in place of the server's rules;
+# grants, instances, tasks, sessions and sign-ins follow the server's.
 package mcp.approvals
 
 import rego.v1
@@ -32,7 +36,7 @@ import rego.v1
 default allow := false
 
 allow if {
-	some rule in rules_for(input.request.server)
+	some rule in request_rules(input.request)
 	grants(rule, input.request.principal)
 }
 
@@ -46,7 +50,7 @@ allow if {
 default allow_without_self := false
 
 allow_without_self if {
-	some rule in rules_for(input.request.server)
+	some rule in request_rules(input.request)
 	rule != "self"
 	grants(rule, input.request.principal)
 }
@@ -147,33 +151,40 @@ default post_notice := false
 # description: Who to notify of a pending request, as "user:<name>" and "group:<name>".
 # entrypoint: true
 notify contains sprintf("user:%s", [input.request.principal.sub]) if {
-	"self" in rules_for(input.request.server)
+	"self" in request_rules(input.request)
 	is_number(input.request.principal.uid)
 }
 
 notify contains rule if {
-	some rule in rules_for(input.request.server)
+	some rule in request_rules(input.request)
 	startswith(rule, "user:")
 }
 
 notify contains rule if {
-	some rule in rules_for(input.request.server)
+	some rule in request_rules(input.request)
 	startswith(rule, "group:")
 }
 
 notify contains sprintf("user:%s", [user]) if {
-	some rule in rules_for(input.request.server)
+	some rule in request_rules(input.request)
 	startswith(rule, "role:")
 	some user, roles in data.mcp.rbac.bindings.users
 	substring(rule, 5, -1) in roles
 }
 
 notify contains sprintf("group:%s", [group]) if {
-	some rule in rules_for(input.request.server)
+	some rule in request_rules(input.request)
 	startswith(rule, "role:")
 	some group, roles in data.mcp.rbac.bindings.groups
 	substring(rule, 5, -1) in roles
 }
+
+# request_rules are the rules for deciding on a request: its tool's
+# ("<server>/<tool>") where the role data names them, else its
+# server's.
+request_rules(request) := rules if {
+	rules := data.mcp.rbac.approvers[sprintf("%s/%s", [request.server, request.name])]
+} else := rules_for(request.server)
 
 rules_for(server) := rules if {
 	rules := data.mcp.rbac.approvers[server]

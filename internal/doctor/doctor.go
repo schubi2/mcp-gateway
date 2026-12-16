@@ -100,6 +100,7 @@ var checkPrefixes = []struct{ prefix, id string }{
 	{"SELinux type ", "selinux-type"},
 	{"exec profiles ", "exec-profiles"},
 	{"approver group ", "approver-group"},
+	{"approvers ", "approvers"},
 	{"identity provider ", "identity-provider"},
 	{"network view ", "network-view"},
 	{"requires ", "requires"},
