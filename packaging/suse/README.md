@@ -105,7 +105,7 @@ way but is not tested.
 |---|---|
 | `mcp-gateway` | `mcp-gateway`, `mcp-connect`, `mcp-policy-bundle`, systemd units and OPA drop-ins, sysusers config, default configuration, policy, polkit rule |
 | `mcp-gateway-selinux` | SELinux module `mcp_gateway` (installed with the `%selinux_*` macros); pulled in automatically where `selinux-policy-targeted` is installed |
-| `mcp-gateway-apparmor` | SLES 15 only, instead of `mcp-gateway-selinux`: the AppArmor profiles of the gateway, OPA and the servers in `/etc/apparmor.d` (`local/` for additions), loaded on installation (`%apparmor_reload`); pulled in automatically where `apparmor-parser` is installed. SLES 15 also gets no `-cockpit`, no `-tests` and, of the server setups, `-profile-systemd` only |
+| `mcp-gateway-apparmor` | SLES 15 only, instead of `mcp-gateway-selinux`: the AppArmor profiles of the gateway, OPA and the servers in `/etc/apparmor.d` (`local/` for additions), loaded on installation (`%apparmor_reload`); pulled in automatically where `apparmor-parser` is installed. SLES 15 also gets no `-cockpit` and, of the server setups, `-profile-systemd` only; its `-tests` are the AppArmor tests (`test/sle15/run-tests.sh`) |
 | `mcp-gateway-cockpit` | the Cockpit page (`/usr/share/cockpit/mcp-gateway`): approvals and grants, servers and instances, role bindings, audit records |
 | `mcp-gateway-desktop` | `mcp-gateway-notify`: desktop notifications for approvals the logged-in user may decide on (XDG autostart) |
 | `mcp-gateway-fs-server` | the file server `mcp-server-fs`, registered as server `fs` (replaces `mcp-gateway-demo-server`), and as `gateway-docs` on the documentation; `profiles/gateway-docs-mcp-docs.yaml` runs `gateway-docs` on mcp-docs instead (Suggests: `mcp-docs`) |

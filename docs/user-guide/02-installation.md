@@ -66,8 +66,9 @@ SLES 15 uses AppArmor, not SELinux. Its packages differ:
   updates keep (`local/mcp-server-exec` holds the child profiles of the
   shipped commands, chapter 4).
 - Of the server setups only `mcp-gateway-profile-systemd`; no
-  `mcp-gateway-cockpit` (SLES 15 has no Cockpit) and no
-  `mcp-gateway-tests`.
+  `mcp-gateway-cockpit` (SLES 15 has no Cockpit). `mcp-gateway-tests`
+  holds the AppArmor tests, for test systems only
+  (`test/openqa/README.md`).
 - `opa` is not in the SLES 15 repositories: install it from the OBS
   project that builds mcp-gateway, or build it (packaging/suse/README.md).
 - **Landlock must be turned on.** The SP7 kernel has it built in, but a
