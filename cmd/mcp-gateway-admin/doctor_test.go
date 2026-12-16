@@ -405,3 +405,31 @@ func TestApprovalPreviewResult(t *testing.T) {
 		}
 	}
 }
+
+// approvers keys whose server part names no configured server never
+// apply: the doctor warns (#595); with server discovery it only lists
+// them, as it does not know the discovered servers.
+func TestApproverServerKeysResult(t *testing.T) {
+	backends := map[string]*config.Backend{"env": {Name: "env"}, "fs": {Name: "fs"}}
+	ok := []byte(`{"approvers": {"default": ["self"], "env": ["role:dev"], "env/reset": ["role:ops"], "fs/file:///x": ["self"]}}`)
+	if r := approverServerKeysResult(ok, backends, false); r != nil {
+		t.Fatalf("known servers: %+v", r)
+	}
+	if r := approverServerKeysResult(nil, backends, false); r != nil {
+		t.Fatalf("no role data: %+v", r)
+	}
+	bad := []byte(`{"approvers": {"default": ["self"], "envv": ["role:dev"], "envv/reset": ["role:ops"], "env/reset": ["role:ops"]}}`)
+	r := approverServerKeysResult(bad, backends, false)
+	if r == nil || r.Status != doctor.Warn || r.Summary != "approvers keys name no configured server: envv, envv/reset" {
+		t.Fatalf("unknown servers: %+v", r)
+	}
+	r = approverServerKeysResult(bad, backends, true)
+	if r == nil || r.Status != doctor.OK || !strings.Contains(r.Summary, "envv, envv/reset") || !strings.Contains(r.Details[0], "server_discovery") {
+		t.Fatalf("with discovery: %+v", r)
+	}
+	rs := []doctor.Result{*r}
+	doctor.Identify(rs)
+	if rs[0].ID != "approver-keys" {
+		t.Fatalf("ID %q", rs[0].ID)
+	}
+}

@@ -473,7 +473,11 @@ separate check.
 
 `approvers` maps a server name, `<server>/<tool>`, or `default`, to a
 list of rules; the first key that exists applies (`<server>/<tool>`,
-else `<server>`, else `default`, else `["self"]`):
+else `<server>`, else `default`, else `["self"]`). A key whose server
+part names no server never applies: with a typo such as `envv` or
+`envv/run`, the requests it was meant for follow `default`'s rules,
+which may let more people decide. `mcp-gateway-admin doctor` warns
+about such keys (`approver keys`):
 
 | Rule | Who |
 |---|---|

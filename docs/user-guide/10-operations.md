@@ -272,6 +272,7 @@ account, a path) that stay the same across releases (chapter 11).
 |---|---|
 | configuration | `gateway.yaml` and the server definitions; deprecated keys warn |
 | role data | the schema and references (as `--check-policy-data`); skipped when the file does not exist (policy from a bundle) |
+| approver keys | that the `approvers` keys of the role data name servers of the configuration (a key's server is the key, or its part before the first `/`): a key naming none never applies, so a typo lets the requests it was meant for follow wider rules (a warning). With `server_discovery` the doctor does not know the discovered servers: it only lists such keys (ok). Shown only when there are such keys |
 | policy data in JSON | a `data.json` role data without a `data.yaml`, and the data of custom Rego below `/etc/mcp-gateway/policy` in JSON, no longer read since 1.7: fails while one is left over, as the gateway then denies every request, naming each file with the `mcp-gateway-admin policy convert` line that converts it (chapter 6, "YAML, not JSON") |
 | services, gateway status | `mcp-gateway.service` and `mcp-opa.service` active; the running version, and whether an update waits for a restart |
 | state files | that `mcp-gateway` owns every file in `/var/lib/mcp-gateway`; a file root owns (the gateway was run as root) keeps the service from starting |
