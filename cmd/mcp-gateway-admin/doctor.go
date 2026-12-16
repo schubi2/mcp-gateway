@@ -286,6 +286,9 @@ func (d *doctorRun) run(configPath string) []doctor.Result {
 	}
 	need(d.roleData())
 	if d.only == "" {
+		if r := approverServerKeysResult(d.rbac, d.backends, d.gw.ServerDiscovery.Enabled()); r != nil {
+			add(*r)
+		}
 		add(d.rendering())
 		add(d.jsonFiles())
 		add(d.services()...)
@@ -453,6 +456,46 @@ func (d *doctorRun) roleData() doctor.Result {
 		for _, f := range ignored {
 			r.Details = append(r.Details, fmt.Sprintf("%s is ignored: %s is in force; remove it, or merge what it has into %s", f, file, filepath.Base(file)))
 		}
+	}
+	return r
+}
+
+// approverServerKeysResult reports the role data's approvers keys whose
+// server part (the key, or its part before the first "/") names no
+// server of the configuration (#595): a typo such as "envv/reset" or
+// "envv" never applies, and the requests it was meant for follow their
+// server's rules, or default's, which may let more people decide. With
+// server discovery the doctor does not know the discovered servers'
+// names: the keys are then only listed, as a hint. Nil if every key
+// names a server, or there is no role data.
+func approverServerKeysResult(rbac []byte, backends map[string]*config.Backend, discovery bool) *doctor.Result {
+	if len(rbac) == 0 {
+		return nil
+	}
+	var data struct {
+		Approvers map[string][]string `json:"approvers"`
+	}
+	if json.Unmarshal(rbac, &data) != nil {
+		return nil
+	}
+	var unknown []string
+	for _, key := range slices.Sorted(maps.Keys(data.Approvers)) {
+		server, _, _ := strings.Cut(key, "/")
+		if key != "default" && backends[server] == nil {
+			unknown = append(unknown, key)
+		}
+	}
+	if len(unknown) == 0 {
+		return nil
+	}
+	r := &doctor.Result{Check: "approver keys", Status: doctor.Warn,
+		Summary: "approvers keys name no configured server: " + strings.Join(unknown, ", "),
+		Details: []string{"such a key never applies: the requests it was meant for follow their server's rules, or default's",
+			"the servers: mcp-gateway-admin servers; fix the keys in the role data"}}
+	if discovery {
+		r.Status = doctor.OK
+		r.Summary = "approvers keys name servers that are not configured, discovered ones perhaps: " + strings.Join(unknown, ", ")
+		r.Details = append([]string{"servers discovered in the cluster (server_discovery) are not known to the doctor: check that these are such servers"}, r.Details...)
 	}
 	return r
 }

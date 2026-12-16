@@ -176,6 +176,7 @@ the same across releases; the texts may change.
 | `configuration` | | configuration |
 | `role-data` | | role data |
 | `role-data-rendering` | | role data for OPA |
+| `approver-keys` | | approver keys |
 | `json-policy-data` | | policy data in JSON |
 | `unit` | `mcp-gateway.service`, `mcp-opa.service` | the unit |
 | `state-files` | | state files |

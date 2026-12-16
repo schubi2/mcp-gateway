@@ -58,6 +58,7 @@ var checkIDs = map[string]string{
 	"configuration":       "configuration",
 	"role data":           "role-data",
 	"role data for OPA":   "role-data-rendering",
+	"approver keys":       "approver-keys",
 	"policy data in JSON": "json-policy-data",
 	"own approvals":       "own-approvals",
 	"policy":              "policy",
