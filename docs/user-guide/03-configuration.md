@@ -398,7 +398,7 @@ approvals:
 | `approvals.webhooks[].name` | | the webhook's name, in its callback URL and the audit: lower-case letters, digits, `-` and `_`; unique |
 | `approvals.webhooks[].url` | | where approvals are posted: `https://`, or `http://` to localhost; the receiver itself (redirects are not followed) |
 | `approvals.webhooks[].secret_file` | | file with the secret shared with the receiver (at least 32 characters, e.g. `openssl rand -hex 32`), which signs posts and callbacks; read at start, readable by the group `mcp-gateway` and nobody else (the gateway warns, the doctor fails otherwise) |
-| `approvals.webhooks[].include_args` | `false` | send the call's arguments in the posts (they leave the host) |
+| `approvals.webhooks[].include_args` | `false` | send the call's arguments in the posts, with the server's and the agent's accounts of the call, which can carry the same details (they leave the host) |
 | `approvals.webhooks[].servers` | `[]` | post only these servers' approvals, and take callbacks only for them; empty: all |
 | `approvals.webhooks[].local_accounts` | `false` | callbacks may name local accounts (`user:<name>`), which the approver rules treat as that account (never root); off: only `remote-user:<name>` |
 | `approvals.webhooks[].ca_file` | empty | CA certificates (PEM) the receiver's certificate may chain to besides the system's, for a receiver whose certificate a private CA signed; `https://` URLs only; read at start |

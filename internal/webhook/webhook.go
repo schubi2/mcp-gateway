@@ -34,6 +34,7 @@ import (
 
 	"github.com/sdrahn/mcp-gateway/internal/broker"
 	"github.com/sdrahn/mcp-gateway/internal/pep"
+	"github.com/sdrahn/mcp-gateway/internal/proposal"
 )
 
 // SignatureHeader carries a request's signature; EventHeader the kind of
@@ -61,7 +62,8 @@ type Hook struct {
 	URL  string
 	// Secret signs posts and authenticates callbacks.
 	Secret []byte
-	// IncludeArgs sends the call's arguments; Servers, if any, limits
+	// IncludeArgs sends the call's arguments and its two accounts (the
+	// server's preview, the agent's proposal); Servers, if any, limits
 	// the posts to those servers' approvals.
 	IncludeArgs bool
 	Servers     []string
@@ -233,6 +235,11 @@ type Call struct {
 	Expires   time.Time      `json:"expires"`
 	Waiting   bool           `json:"waiting"`
 	Args      map[string]any `json:"args,omitempty"` // with include_args only
+	// Preview is the server's account of the call (approval_preview) and
+	// Proposal the agent's, marked client_supplied: as the approval page
+	// and the e-mail show them. With include_args only.
+	Preview  *proposal.Preview  `json:"preview,omitempty"`
+	Proposal *proposal.Proposal `json:"proposal,omitempty"`
 }
 
 // Run posts the broker's approval events until ctx ends: each new
@@ -294,7 +301,10 @@ func (h *Hooks) pendingEvent(hk *Hook, ev broker.Event) Event {
 		Client: strings.TrimSpace(p.Principal.Client.Name + " " + p.Principal.Client.Version), Scopes: p.Scopes,
 		Created: p.Created, Expires: p.Expires, Waiting: p.Waiting}
 	if hk.IncludeArgs {
-		c.Args = p.Args
+		// The two accounts can carry what the arguments do (a preview
+		// describes the call, a proposal is anything the agent wrote):
+		// they leave the host only when the arguments may.
+		c.Args, c.Preview, c.Proposal = p.Args, p.Preview, p.Proposal
 	}
 	e := Event{Type: "pending", Gateway: h.Gateway, ID: ev.ID, New: true, Call: c, URL: h.Broker.ApprovalURL(ev.ID), Time: h.now()}
 	if h.Callback != "" {

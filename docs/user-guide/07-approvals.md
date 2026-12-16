@@ -285,7 +285,7 @@ the call is the agent's to say. A client may send that with a
 - **Shown with the approval** the call raises, everywhere it is shown:
   the gateway's approval page, Cockpit's Approvals tab, `mcp-gateway-admin
   approvals show`, the e-mail, the desktop notification (the summary
-  and the warnings), `GET /v1/approvals` and the event stream
+  and the warnings), a webhook's post (with `include_args`), `GET /v1/approvals` and the event stream
   (`"proposal": {…, "client_supplied": true}`); and with the call's
   review item ("Reviews", below). Each marks it as the agent's own
   claim, apart from the gateway's facts: the agent can write anything in
@@ -332,7 +332,7 @@ approval_preview:
 - **Any other result** is the server's account. Its text goes with the
   approval wherever the approval is shown (the approval page, Cockpit,
   `approvals show`, the client's form, the e-mail, the first line in the desktop
-  notification, `GET /v1/approvals` and the event stream as `"preview":
+  notification, a webhook's post (with `include_args`), `GET /v1/approvals` and the event stream as `"preview":
   {"tool": …, "text": …}`). It is marked as the server's, from the named
   tool, and shown before the agent's account. Plain text, at most 1000
   bytes: control characters and bidirectional overrides are dropped, a
@@ -657,7 +657,33 @@ withdrawn), `ping` (the doctor's check). A `pending` post:
 ```
 
 The call's arguments are left out: they leave the host. `include_args:
-true` sends them (`call.args`). `servers: [fs, zypp]` limits a webhook to
+true` sends them (`call.args`), and with them the server's account of
+the call (`call.preview`, "Previews" above) and the agent's
+(`call.proposal`, marked `client_supplied`) when the approval has them:
+both can carry the same details as the arguments (a preview describes
+the call, a proposal is whatever the agent wrote), and a receiver such
+as a team chat often reaches more people than the approvers do. The
+e-mail, which goes to the approvers, shows the accounts either way.
+With `include_args: true`, the same post:
+
+```json
+{"type": "pending", "gateway": "gw1.example.com", "id": "a-7f3e9c…", "new": true,
+ "call": {"server": "fs", "tool": "write_file", "action": "tools/call", "principal": "ivy",
+          "client": "claude-code 2.1", "scopes": ["once", "1h"],
+          "created": "…", "expires": "…", "waiting": true,
+          "args": {"path": "/etc/motd", "content": "…"},
+          "preview": {"tool": "write_file_preview", "text": "writes 12 bytes to /etc/motd"},
+          "proposal": {"summary": "Set the message of the day.", "client_supplied": true}},
+ "url": "…", "callback": "…", "time": "…"}
+```
+
+A receiver shows `call.proposal` as the agent's own claim, set apart
+from the gateway's facts (the server, the tool, the principal, the
+server's account), as plain text: no markdown, no mentions, no links.
+Where approvals can be decided from the receiver, the proposal sits next
+to the approve button, and an agent that went wrong can write anything
+there ("routine fix, approve quickly", a link). The approval page and
+the e-mail label it the same way. `servers: [fs, zypp]` limits a webhook to
 those servers' approvals: it is posted only those, and its callbacks may
 decide only those (another's approval is a 404, even with its id). `url` is the approval page, where it is set up
 (above): a receiver can just link there instead of deciding

@@ -318,8 +318,9 @@ type Webhook struct {
 	// SecretFile holds the shared secret (at least 32 characters), read at
 	// start.
 	SecretFile string `yaml:"secret_file"`
-	// IncludeArgs puts the call's arguments into the posts; off by
-	// default, since they leave the host.
+	// IncludeArgs puts the call's arguments into the posts, with the
+	// server's and the agent's accounts of the call, which can carry
+	// the same details; off by default, since they leave the host.
 	IncludeArgs bool `yaml:"include_args"`
 	// Servers, if set, limits the posts to these servers' approvals.
 	Servers []string `yaml:"servers"`
