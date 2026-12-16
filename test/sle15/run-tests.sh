@@ -55,7 +55,9 @@ cd /root/aatest || exit 2
 current_section=start
 last_check=$SECONDS
 results_list=()
+last_result=
 record() {
+	last_result=$1
 	results_list+=("$current_section"$'\t'"$1"$'\t'"$2"$'\t'"$((SECONDS - last_check))")
 	last_check=$SECONDS
 }
@@ -69,6 +71,22 @@ fail_context() {
 		grep -E 'mcp' | grep -E 'level=(ERROR|WARN)|[Ff]ailed|status=[0-9]|code=exited' |
 		tail -15 | sed 's/^/    | /'
 	denials | tail -5 | sed -E 's/^.*apparmor=/apparmor=/; s/^/    | /'
+}
+# on_fail <command...>: runs it, for diagnostics, when the check before
+# failed.
+on_fail() { [ "$last_result" != fail ] || "$@" 2>&1 | sed 's/^/  > /'; }
+# cred_diag <unit pattern>: how systemd set up the credentials of a
+# unit matching the pattern, and what its instance sees of them.
+cred_diag() {
+	local unit pid
+	unit=$(systemctl list-units --type=service --all --plain --no-legend "$1" | awk 'NR==1{print $1}')
+	echo "unit ${unit:-none}: $(systemctl show -p LoadCredential -p ActiveState -p Result "${unit:-none}" | tr '\n' ' ')"
+	journalctl -q --no-pager -u "$1" -o cat | tail -8
+	pid=$(systemctl show -p MainPID --value "${unit:-none}")
+	[ -n "$pid" ] && [ "$pid" != 0 ] && nsenter -t "$pid" -m ls -la /run/credentials/ 2>&1
+	findmnt -R /run/credentials 2>&1 | head -5
+	ls -la /run/credentials/ 2>&1 | head -10
+	systemctl --version | head -1
 }
 check() { # check <description> <command...>
 	local desc=$1
@@ -368,6 +386,7 @@ stool alice exec disk_usage '{}'
 check "exec: disk_usage" succeeded_with "Filesystem"
 stool alice exec package_version '{"package":"mcp-gateway"}'
 check "exec: package_version (rpm in its child profile)" succeeded_with "mcp-gateway-$(rpm -q --qf '%{VERSION}' mcp-gateway)"
+on_fail bash -c 'denials_all | grep -E "rpm|nnp|no new privs" | tail -8; journalctl -q --no-pager -u "mcp-exec-*" -o cat | tail -5'
 e_pid=$(unit_pid 'mcp-exec-*' alice)
 echo "  exec: $(label "${e_pid:-1}")"
 check "exec: alice's instance runs in profile mcp-server-exec" confined "${e_pid:-}" mcp-server-exec
@@ -455,6 +474,8 @@ check "the gateway accepts the definitions" mcp-gateway --check --policy-data=
 systemctl reload mcp-gateway.service
 isol_up() { stool alice isol read_credential '{"name":"probe"}' >/dev/null && succeeded_with "credential: s3cr3t"; }
 check "a server reads its secret from \$CREDENTIALS_DIRECTORY" eventually 40 isol_up
+on_fail stool alice isol read_credential '{"name":"probe"}'
+on_fail cred_diag 'mcp-isol-*'
 i_pid=$(unit_pid 'mcp-isol-*' alice)
 echo "  isol: $(label "${i_pid:-1}")"
 check "the instance runs in profile mcp-server-generic" confined "${i_pid:-}" mcp-server-generic
@@ -624,6 +645,7 @@ check "... until servers.http_ports lists it" mcp-gateway --check --policy-data=
 restart_gateway
 http_works() { stool alice httpecho whoami '{}' >/dev/null && grep -qF "authorization: Bearer aatest-token" <<<"$out"; }
 check "a call reaches the server over HTTP, with the credential as a header" eventually 40 http_works
+on_fail cred_diag 'mcp-httpecho-*'
 h_pid=$(unit_pid 'mcp-httpecho-*')
 h_unit=$(pid_unit "${h_pid:-1}")
 echo "  ${h_unit:-no unit}: $(label "${h_pid:-1}")"
