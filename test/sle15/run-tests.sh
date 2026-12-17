@@ -542,10 +542,21 @@ else
 	skip "the kernel's record of the denial (in a container without auditd, rate-limited)"
 fi
 # A connection to the socket, which alice (group mcp-users) may make
-# without a profile: curl fails to connect (7) in the server's profile.
+# without a profile.
 sock() { systemd-run --wait --pipe -q -p User=alice "$@" /usr/bin/curl -s -m 5 -o /dev/null --unix-socket /run/mcp-gateway/mcp.sock http://gateway/; echo $?; }
 check "without a profile alice connects to the gateway's socket" test "$(sock)" != 7
-check "in profile mcp-server-generic she does not" test "$(sock -p AppArmorProfile=mcp-server-generic)" = 7
+# In a server's profile she gets nothing from it: a kernel with AppArmor's
+# af_unix mediation refuses the connect (curl: 7); SP7's does not, and
+# the gateway closes the connection at once (curl: 52, an empty reply),
+# logging it (#601).
+sock_since=$(date +%s)
+sock_rc=$(sock -p AppArmorProfile=mcp-server-generic)
+echo "  curl in mcp-server-generic: exit $sock_rc"
+check "in profile mcp-server-generic she gets no answer" bash -c '[ "$1" = 7 ] || [ "$1" = 52 ]' _ "$sock_rc"
+if [ "$sock_rc" = 52 ]; then
+	refused_logged() { journalctl -u mcp-gateway.service --since "@$sock_since" -o cat | grep 'local client refused' | grep -q 'mcp-server-generic'; }
+	check "the gateway refused her connection, and logged it (no af_unix mediation)" eventually 10 refused_logged
+fi
 stool alice isoltree read_file '{"path":"/opt/aatest/a/f.txt"}'
 check "landlock: an instance reads the tree its ruleset names" succeeded_with "tree a"
 stool alice isoltree read_file '{"path":"/opt/aatest/b/f.txt"}'
