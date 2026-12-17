@@ -769,7 +769,8 @@ check "the test server and proxy listen" eventually 10 bash -c "$(declare -f lis
 # Theirs, not another program's on the same port: they are still running.
 check "... the test's own (they did not fail to bind)" kill -0 "$https_pid" "$proxy_pid"
 install -m 0644 /root/aatest/server.pem /etc/pki/trust/anchors/mcp-aatest.pem && update-ca-certificates
-printf %s aatest:proxypass | base64 | install -m 0600 /dev/stdin /etc/mcp-gateway/credentials/proxyauth
+# The credential the test proxy takes (privsrv -proxy).
+printf %s vmtest:proxypass | base64 | install -m 0600 /dev/stdin /etc/mcp-gateway/credentials/proxyauth
 role_data '.roles.tester.permissions += [{"server": "httpsproxied", "tool": "whoami"}]'
 proxied() { # proxied <proxy port>
 	cat >/etc/mcp-gateway/servers.d/httpsproxied.yaml <<END
