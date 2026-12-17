@@ -122,6 +122,14 @@ the openSUSE job, against openSUSE's policy while building the RPMs; the
 module uses `ifdef` shims where reference policy and Fedora-derived
 policies (openSUSE, Fedora) differ.
 
+## Quick start
+
+A short walkthrough from installation to a first call, for openSUSE
+Tumbleweed, is in the user guide: [Quick start (openSUSE
+Tumbleweed)](docs/user-guide/README.md#quick-start-opensuse-tumbleweed).
+It installs the packages, lets a user connect, binds a role and tries the
+file server `fs`.
+
 ## License
 
 MIT; see [LICENSE](LICENSE).
