@@ -668,7 +668,9 @@ fi
 %{_libexecdir}/mcp-gateway/tests/run-tests.sh
 %{_libexecdir}/mcp-gateway/tests/mcpcall
 %{_libexecdir}/mcp-gateway/tests/privsrv
-%if !0%{?sle15}
+%if 0%{?sle15}
+%{_libexecdir}/mcp-gateway/tests/apparmor-local-mcp-server-exec
+%else
 %{_libexecdir}/mcp-gateway/tests/default-1.4.json
 %endif
 

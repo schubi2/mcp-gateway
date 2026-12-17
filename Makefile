@@ -186,6 +186,8 @@ install-tests:
 
 install-tests-apparmor:
 	install -Dm0755 test/sle15/run-tests.sh $(DESTDIR)$(LIBEXECDIR)/mcp-gateway/tests/run-tests.sh
+	# exec's local rules as shipped, which the tests start from.
+	install -Dm0644 apparmor/local/mcp-server-exec $(DESTDIR)$(LIBEXECDIR)/mcp-gateway/tests/apparmor-local-mcp-server-exec
 	install -Dm0755 bin/tests/mcpcall $(DESTDIR)$(LIBEXECDIR)/mcp-gateway/tests/mcpcall
 	install -Dm0755 bin/tests/privsrv $(DESTDIR)$(LIBEXECDIR)/mcp-gateway/tests/privsrv
 
