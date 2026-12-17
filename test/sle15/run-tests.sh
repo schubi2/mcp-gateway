@@ -357,7 +357,7 @@ creds_why=$(systemd-run --wait -q --pipe -p LoadCredential=probe:/etc/os-release
 	sh -c 'test -s "$CREDENTIALS_DIRECTORY/probe" && echo ok || ls -la "${CREDENTIALS_DIRECTORY:-/run/credentials}" 2>&1 | head -3' 2>&1)
 creds_ok=
 [ "$creds_why" = ok ] && creds_ok=1
-echo "  credentials of units: ${creds_ok:+delivered}${creds_ok:-not delivered: $creds_why}"
+if [ -n "$creds_ok" ]; then echo "  credentials of units: delivered"; else echo "  credentials of units: not delivered: $creds_why"; fi
 
 section "polkit"
 as_gateway_user_fails() { ! runuser -u mcp-gateway -- "$@" >/dev/null 2>&1; }
