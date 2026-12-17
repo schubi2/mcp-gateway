@@ -535,7 +535,12 @@ stool alice isol read_file '{"path":"/run/mcp-gateway/mcp.sock"}'
 check "the gateway's socket is refused (AppArmor)" tool_error_with "permission denied"
 stool alice isol read_file '{"path":"/var/lib/mcp-gateway"}'
 check "the gateway's state is refused (AppArmor)" tool_error_with "permission denied"
-check "the kernel logs the denial" eventually 10 bash -c 'denials | grep "profile=\"mcp-server-generic\"" | grep -q "name=\"/run/mcp-gateway/mcp.sock\""'
+# (Without auditd, printk's records are rate-limited: not in a container.)
+if [ -z "$in_container" ]; then
+	check "the kernel logs the denial" eventually 10 bash -c 'denials | grep "profile=\"mcp-server-generic\"" | grep -q "name=\"/run/mcp-gateway/mcp.sock\""'
+else
+	skip "the kernel's record of the denial (in a container without auditd, rate-limited)"
+fi
 # A connection to the socket, which alice (group mcp-users) may make
 # without a profile: curl fails to connect (7) in the server's profile.
 sock() { systemd-run --wait --pipe -q -p User=alice "$@" /usr/bin/curl -s -m 5 -o /dev/null --unix-socket /run/mcp-gateway/mcp.sock http://gateway/; echo $?; }
