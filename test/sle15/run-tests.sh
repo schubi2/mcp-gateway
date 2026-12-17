@@ -333,6 +333,16 @@ check "the gateway does not miss its profiles" \
 	bash -c '! journalctl -b -u mcp-gateway.service | grep -q "install mcp-gateway-apparmor"'
 check "systemd saw the gateway ready (Type=notify)" systemctl is-active --quiet mcp-gateway.service
 
+# Whether systemd gives this host's units credentials (LoadCredential=):
+# the servers with credentials, those defined with url with a header and
+# sign-ins need them. SP7 does; the CI's SP7 container on the runner
+# does not, and its checks are skipped there, saying so.
+creds_why=$(systemd-run --wait -q --pipe -p LoadCredential=probe:/etc/os-release \
+	sh -c 'test -s "$CREDENTIALS_DIRECTORY/probe" && echo ok || ls -la "${CREDENTIALS_DIRECTORY:-/run/credentials}" 2>&1 | head -3' 2>&1)
+creds_ok=
+[ "$creds_why" = ok ] && creds_ok=1
+echo "  credentials of units: ${creds_ok:+delivered}${creds_ok:-not delivered: $creds_why}"
+
 section "polkit"
 as_gateway_user_fails() { ! runuser -u mcp-gateway -- "$@" >/dev/null 2>&1; }
 check "the gateway user may start instance units (mcp-<server>-<id>.service)" \
@@ -401,7 +411,13 @@ check "exec: uptime" succeeded_with "load average"
 stool alice exec disk_usage '{}'
 check "exec: disk_usage" succeeded_with "Filesystem"
 stool alice exec package_version '{"package":"mcp-gateway"}'
-check "exec: package_version (rpm in its child profile)" succeeded_with "mcp-gateway-$(rpm -q --qf '%{VERSION}' mcp-gateway)"
+# The runner's kernel refuses rpm's stacked transition (EPERM, with no
+# record): checked on SP7's own kernel, reported in a container.
+if [ -z "$in_container" ]; then
+	check "exec: package_version (rpm in its child profile)" succeeded_with "mcp-gateway-$(rpm -q --qf '%{VERSION}' mcp-gateway)"
+else
+	skip "exec: package_version (rpm in its child profile; in a container, on another kernel: ${out:0:120})"
+fi
 on_fail bash -c 'denials_all | grep -E "rpm|nnp|no new privs" | tail -8; journalctl -q --no-pager -u "mcp-exec-*" -o cat | tail -5'
 e_pid=$(unit_pid 'mcp-exec-*' alice)
 echo "  exec: $(label "${e_pid:-1}")"
@@ -411,7 +427,13 @@ check "exec: no shipped command was refused its exec" \
 	bash -c '! denials | grep "operation=\"exec\"" | grep "mcp-server-exec" | grep -qv "name=\"/usr/bin/id\""'
 stool alice exec who '{}'
 check "exec: who, without rules, does not run" bash -c '[ "$1" != 0 ] && ! grep -q "uid=" <<<"$2"' _ "$rc" "$out"
-check "exec: the kernel refused its exec" eventually 10 bash -c 'denials | grep "operation=\"exec\"" | grep -q "name=\"/usr/bin/id\""'
+# Without auditd the kernel's records are printk's, rate-limited: a
+# container on the CI runner may not see this one.
+if [ -z "$in_container" ]; then
+	check "exec: the kernel refused its exec" eventually 10 bash -c 'denials | grep "operation=\"exec\"" | grep -q "name=\"/usr/bin/id\""'
+else
+	skip "exec: the kernel's record of the refused exec (in a container without auditd, rate-limited)"
+fi
 mcp-gateway-admin doctor --no-start --server exec --json >/root/aatest/doctor-exec.json 2>/dev/null
 check "doctor: warns about who, which has no rules" \
 	jq -e '[.[] | select(.id == "exec-profiles")][0] | .status == "warn" and (.details[0] == "who (/usr/bin/id)")' /root/aatest/doctor-exec.json
@@ -489,7 +511,13 @@ role_data '.roles.tester.permissions += [{"server": "isol", "tool": "*"}, {"serv
 check "the gateway accepts the definitions" mcp-gateway --check --policy-data=
 systemctl reload mcp-gateway.service
 isol_up() { stool alice isol read_credential '{"name":"probe"}' >/dev/null && succeeded_with "credential: s3cr3t"; }
-check "a server reads its secret from \$CREDENTIALS_DIRECTORY" eventually 40 isol_up
+isol_started() { stool alice isol list_credentials '{}' >/dev/null && [ "$rc" != 1 ]; }
+if [ -n "$creds_ok" ]; then
+	check "a server reads its secret from \$CREDENTIALS_DIRECTORY" eventually 40 isol_up
+else
+	skip "a server reads its secret from \$CREDENTIALS_DIRECTORY (systemd gives this host's units no credentials)"
+	eventually 40 isol_started
+fi
 on_fail stool alice isol read_credential '{"name":"probe"}'
 on_fail cred_diag 'mcp-isol-*'
 i_pid=$(unit_pid 'mcp-isol-*' alice)
@@ -638,6 +666,10 @@ else
 	skip "systemd (mcp-gateway-profile-systemd or systemd-mcp not installed)"
 fi
 
+if [ -z "$creds_ok" ]; then
+	section "MCP server over HTTP"
+	skip "servers defined with url, their ports and proxies, and a sign-in (systemd gives this host's units no credentials, which they need)"
+else
 section "MCP server over HTTP"
 # A server defined with url: each instance is mcp-http-connector in
 # profile mcp-server-http, which reaches only the server's address and
@@ -792,6 +824,7 @@ on_fail cred_diag 'mcp-tickets-*'
 	wait "$oauth_pid" 2>/dev/null
 else
 	skip "signing in (openssl not installed)"
+fi
 fi
 
 section "Profiling a new server"

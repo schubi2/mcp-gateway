@@ -80,10 +80,13 @@ profile; the doctor; and no AppArmor denials but those the tests
 provoke. They change the system as the SELinux tests do (users `alice`
 and `bob`, the role data, drop-ins, `local/mcp-server-exec`, a test
 profile) and keep the packages installed. The CI job `sle15-apparmor`
-runs them in an SP7 container on the runner's kernel; the checks that
-need the kernel's records of the system itself (the drafted profile's
-rules and its verification, a disk's health) run on SP7 only, and are
-skipped in a container.
+runs them in an SP7 container on the runner's kernel, where some checks
+are skipped, each saying why: those that need the kernel's records of
+the system itself (the drafted profile's rules and its verification, a
+refused exec without auditd), a disk's health, exec's `rpm` (the
+runner's kernel refuses its stacked transition), and, as systemd gives
+the container's units no credentials, the servers defined with `url`
+and the sign-in. On SP7 they all run.
 
 ## An openQA test module
 
