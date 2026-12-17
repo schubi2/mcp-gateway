@@ -277,6 +277,7 @@ Requires:       util-linux
 # for a sign-in's listener.
 Requires:       %{name}-apparmor = %{version}
 Requires:       apparmor-parser
+Requires:       iproute2
 Requires:       openssl
 %else
 Requires:       %{name}-selinux = %{version}
