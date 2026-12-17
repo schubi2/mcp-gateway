@@ -741,7 +741,7 @@ kill "$http_pid" 2>/dev/null
 wait "$http_pid" 2>/dev/null
 
 section "MCP server over HTTPS through a proxy"
-# The connector tunnels through the proxy (127.0.0.2, a proxy port, 3128)
+# The connector tunnels through the proxy (127.0.0.2, a proxy port)
 # to the server (mcp.vmtest, 127.0.0.3:8444, a port of servers.http_ports),
 # verifies its certificate and may reach the proxy's address only. A
 # proxy on another port is refused.
@@ -751,11 +751,23 @@ grep -q 'mcp\.vmtest' /etc/hosts || echo '127.0.0.3 mcp.vmtest' >>/etc/hosts
 rm -f /root/aatest/server.pem /root/aatest/proxy.log
 /usr/libexec/mcpgw-privtest -https 127.0.0.3:8444 /root/aatest/server.pem &
 https_pid=$!
-/usr/libexec/mcpgw-privtest -proxy 127.0.0.2:3128 2>/root/aatest/proxy.log &
+# A proxy port nothing listens on yet: a host's own proxy (squid on
+# 3128) would answer in the test proxy's place.
+pport=
+for p in 3128 3401 4827 8080 8118 8123 10001 10002 10003; do
+	if ! ss -Hltn "sport = :$p" | grep -q .; then
+		pport=$p
+		break
+	fi
+done
+echo "  proxy port: ${pport:-none free}"
+/usr/libexec/mcpgw-privtest -proxy "127.0.0.2:${pport:-3128}" 2>/root/aatest/proxy.log &
 proxy_pid=$!
 eventually 10 test -s /root/aatest/server.pem
 listening() { curl -sk -m 2 -o /dev/null "$1"; [ $? != 7 ]; }
-check "the test server and proxy listen" eventually 10 bash -c "$(declare -f listening); listening https://127.0.0.3:8444/ && listening http://127.0.0.2:3128/"
+check "the test server and proxy listen" eventually 10 bash -c "$(declare -f listening); listening https://127.0.0.3:8444/ && listening http://127.0.0.2:${pport:-3128}/"
+# Theirs, not another program's on the same port: they are still running.
+check "... the test's own (they did not fail to bind)" kill -0 "$https_pid" "$proxy_pid"
 install -m 0644 /root/aatest/server.pem /etc/pki/trust/anchors/mcp-aatest.pem && update-ca-certificates
 printf %s aatest:proxypass | base64 | install -m 0600 /dev/stdin /etc/mcp-gateway/credentials/proxyauth
 role_data '.roles.tester.permissions += [{"server": "httpsproxied", "tool": "whoami"}]'
@@ -774,8 +786,8 @@ END
 proxied 9999
 mcp-gateway --check --policy-data= >/root/aatest/port-check.txt 2>&1
 check "a proxy on port 9999 is refused" grep -q 'server httpsproxied: proxy: port 9999 is not allowed on this host' /root/aatest/port-check.txt
-proxied 3128
-check "a proxy on port 3128 is accepted" mcp-gateway --check --policy-data=
+proxied "${pport:-3128}"
+check "a proxy on port ${pport:-3128} (a proxy port) is accepted" mcp-gateway --check --policy-data=
 rm -f /etc/mcp-gateway/gateway.d/20-aatest-ports.yaml
 mcp-gateway --check --policy-data= >/root/aatest/port-check.txt 2>&1
 check "the server's port 8444 is refused without servers.http_ports" grep -q 'server httpsproxied: url: port 8444 is not allowed on this host' /root/aatest/port-check.txt
