@@ -257,7 +257,23 @@ for f in /etc/apparmor.d/mcp-*; do
 	apparmor_parser -r -W "$f" 2>/root/aatest/parser.err || sed 's/^/  /' /root/aatest/parser.err
 	check "profile $p is loaded, enforcing" grep -qx "$p (enforce)" /sys/kernel/security/apparmor/profiles
 done
-check "the package installs no role data in /etc" bash -c '! ls /etc/mcp-gateway/policy/rbac/data.* >/dev/null 2>&1'
+# What the administrator had configured (on a system used before), moved
+# to /root/aatest/saved-etc: the tests' own definitions, commands,
+# drop-ins and role data replace it, and another definition of the same
+# command or server would keep a server from starting.
+saved=
+for d in exec.d servers.d gateway.d policy/rbac; do
+	for f in /etc/mcp-gateway/$d/*; do
+		[ -e "$f" ] || [ -L "$f" ] || continue
+		mkdir -p "/root/aatest/saved-etc/$d" && mv "$f" "/root/aatest/saved-etc/$d/" && saved+=" $d/${f##*/}"
+	done
+done
+[ -n "$saved" ] && echo "  moved to /root/aatest/saved-etc:$saved"
+if [[ $saved == *policy/rbac/data.* ]]; then
+	skip "the package installs no role data in /etc (the system had role data before the tests)"
+else
+	check "the package installs no role data in /etc" bash -c '! ls /etc/mcp-gateway/policy/rbac/data.* >/dev/null 2>&1'
+fi
 
 section "Users and policy"
 for u in alice bob; do
