@@ -23,7 +23,7 @@ guide, chapter 2), packaged with the Open Build Service; see
 [packaging/suse](packaging/suse/README.md); the container image (2.0):
 [packaging/container](packaging/container/README.md).
 
-Status: released (2.3.1) for SLES 16, Leap 16 and SLES 15 SP7, ready to be used
+Status: released (2.3.2) for SLES 16, Leap 16 and SLES 15 SP7, ready to be used
 (roadmap in [docs/architecture.md](docs/architecture.md), section 11).
 Releases marked as pre-releases on GitHub (tags such as
 v1.0.0-rc1) bring new features ahead of the next release recommended for
@@ -121,14 +121,6 @@ CI builds the SELinux module against Ubuntu's reference policy and, in
 the openSUSE job, against openSUSE's policy while building the RPMs; the
 module uses `ifdef` shims where reference policy and Fedora-derived
 policies (openSUSE, Fedora) differ.
-
-## Quick start
-
-A short walkthrough from installation to a first call, for openSUSE
-Tumbleweed, is in the user guide: [Quick start (openSUSE
-Tumbleweed)](docs/user-guide/README.md#quick-start-opensuse-tumbleweed).
-It installs the packages, lets a user connect, binds a role and tries the
-file server `fs`.
 
 ## License
 
