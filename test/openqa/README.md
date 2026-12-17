@@ -73,7 +73,7 @@ which run only with rules in `local/mcp-server-exec`, and
 keeps an instance from another's tree and credentials and from the
 gateway's socket and state; the restarts and storage servers with their
 capabilities and devices; the systemd setup when `systemd-mcp` is
-installed; servers defined with `url`, port 8443 refused until
+installed; servers defined with `url`, port 8444 refused until
 `servers.http_ports` lists it, a proxy on 3128 accepted and one on 9999
 refused; a sign-in; profiling a new server and verifying the drafted
 profile; the doctor; and no AppArmor denials but those the tests
