@@ -9,7 +9,7 @@ the same package the same way (`test/vm/run-vm.sh`).
 
 | Path | What |
 |---|---|
-| `/usr/libexec/mcp-gateway/tests/run-tests.sh` | the tests (`test/vm/run-tests.sh` in the source) |
+| `/usr/libexec/mcp-gateway/tests/run-tests.sh` | the tests (`test/vm/run-tests.sh` in the source; on SLES 15, `test/sle15/run-tests.sh`, see [SLES 15](#sles-15)) |
 | `/usr/libexec/mcp-gateway/tests/mcpcall` | the test client: one MCP request as the user who runs it |
 | `/usr/libexec/mcp-gateway/tests/privsrv` | a test server: a privileged backend, an MCP server over HTTP(S), an OAuth authorization server, an OpenID provider for the gateway's listener |
 
@@ -53,6 +53,40 @@ zypper -n in mcp-gateway-tests
 - **Time:** a few minutes (under five in CI with 2 CPUs and 4 GB of
   memory, the setups included); installing their packages from slow
   repositories adds to it. A timeout of 30 minutes leaves room.
+
+## SLES 15
+
+On SLES 15 (and Leap 15), where AppArmor confines the gateway instead
+of SELinux (D26), the package holds the AppArmor tests,
+`test/sle15/run-tests.sh` in the source, at the same path and with the
+same options (`--disposable`, `--results DIR`) and results. It requires
+`mcp-gateway-apparmor`, `apparmor-parser`, `openssl`, `jq`, `curl`,
+`gawk`, `iproute2`, `polkit` and `util-linux` instead of the SELinux tools; `opa`, which
+SLES 15 does not ship, must be installed (`/usr/bin/opa`). Landlock
+must be in the LSM list (chapter 2 of the user guide, "SLES 15 SP7 and AppArmor").
+
+They check the profiles of the gateway, OPA, the renderer and the
+servers, loaded and enforcing; the file server's instances (Landlock
+keeps one user's from another's world-readable files); exec's commands,
+which run only with rules in `local/mcp-server-exec`, and
+`mcp-gateway-admin exec apparmor` writing them; gateway-admin; what
+keeps an instance from another's tree and credentials and from the
+gateway's socket and state; the restarts and storage servers with their
+capabilities and devices; the systemd setup when `systemd-mcp` is
+installed; servers defined with `url`, port 8444 refused until
+`servers.http_ports` lists it, a proxy on 3128 accepted and one on 9999
+refused; a sign-in; profiling a new server and verifying the drafted
+profile; the doctor; and no AppArmor denials but those the tests
+provoke. They change the system as the SELinux tests do (users `alice`
+and `bob`, the role data, drop-ins, `local/mcp-server-exec`, a test
+profile) and keep the packages installed. The CI job `sle15-apparmor`
+runs them in an SP7 container on the runner's kernel, where some checks
+are skipped, each saying why: those that need the kernel's records of
+the system itself (the drafted profile's rules and its verification, a
+refused exec without auditd), a disk's health, exec's `rpm` (the
+runner's kernel refuses its stacked transition), and, as systemd gives
+the container's units no credentials, the servers defined with `url`
+and the sign-in. On SP7 they all run.
 
 ## An openQA test module
 

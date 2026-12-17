@@ -112,9 +112,10 @@ their changes apart.
   run when `opa` is on `PATH`.
 - Behaviour on a real system (systemd, SELinux, polkit, OPA, the
   packages) is covered by the functional tests in
-  `test/vm/run-tests.sh`. They are shipped as the subpackage
-  `mcp-gateway-tests` and run by CI in VMs and by openQA
-  (`test/openqa/`). A new feature that shows on an installed system
+  `test/vm/run-tests.sh`, and on SLES 15 with AppArmor in
+  `test/sle15/run-tests.sh`. They are shipped as the subpackage
+  `mcp-gateway-tests` and run by CI in VMs (SLES 15: a container) and
+  by openQA (`test/openqa/`). A new feature that shows on an installed system
   gets a check there too: `check <description> <command…>`, printing
   PASS, FAIL or SKIP, written as TAP and JUnit with `--results DIR`.
   They change the system they run on and refuse to start without

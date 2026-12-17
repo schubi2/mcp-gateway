@@ -52,7 +52,7 @@ PROFILES := systemd firewalld zypp suseconnect snapper podman
 
 .PHONY: all build test vet lint fmt-check policy-check policy-test selinux apparmor-check check image install-container screenshots \
 	install install-gateway install-tools install-selinux install-apparmor install-cockpit install-desktop install-fs-server install-demo install-exec-server install-restarts-server install-storage-server \
-	install-profiles build-tests install-tests clean
+	install-profiles build-tests install-tests install-tests-apparmor clean
 
 all: build
 
@@ -174,6 +174,8 @@ install-gateway:
 install-tools:
 	install -Dm0755 bin/mcp-gateway-tools $(DESTDIR)$(LIBEXECDIR)/mcp-gateway/mcp-gateway-tools
 
+# The functional tests, for openQA: with SELinux (test/vm), or on SLE 15
+# with AppArmor (test/sle15, install-tests-apparmor), both as run-tests.sh.
 install-tests:
 	install -Dm0755 test/vm/run-tests.sh $(DESTDIR)$(LIBEXECDIR)/mcp-gateway/tests/run-tests.sh
 	install -Dm0755 bin/tests/mcpcall $(DESTDIR)$(LIBEXECDIR)/mcp-gateway/tests/mcpcall
@@ -181,6 +183,13 @@ install-tests:
 	# The default role data of 1.4, the last in /etc, for the update test (an
 	# unchanged copy goes; packaging/rbac/previous-defaults.sha256).
 	install -Dm0644 test/vm/default-1.4.json $(DESTDIR)$(LIBEXECDIR)/mcp-gateway/tests/default-1.4.json
+
+install-tests-apparmor:
+	install -Dm0755 test/sle15/run-tests.sh $(DESTDIR)$(LIBEXECDIR)/mcp-gateway/tests/run-tests.sh
+	# exec's local rules as shipped, which the tests start from.
+	install -Dm0644 apparmor/local/mcp-server-exec $(DESTDIR)$(LIBEXECDIR)/mcp-gateway/tests/apparmor-local-mcp-server-exec
+	install -Dm0755 bin/tests/mcpcall $(DESTDIR)$(LIBEXECDIR)/mcp-gateway/tests/mcpcall
+	install -Dm0755 bin/tests/privsrv $(DESTDIR)$(LIBEXECDIR)/mcp-gateway/tests/privsrv
 
 install-selinux: selinux
 	install -d $(DESTDIR)$(SELINUXDIR)

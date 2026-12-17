@@ -12,14 +12,14 @@
 %{!?_distconfdir: %global _distconfdir %{_sysconfdir}}
 # SLE 15 and Leap 15 confine with AppArmor (D26): the AppArmor profiles
 # (mcp-gateway-apparmor) instead of the SELinux modules, no Cockpit page
-# (SLE 15 has no Cockpit), no SELinux functional tests and, of the server
-# setups, systemd-mcp only. /usr/libexec as on the newer distributions:
+# (SLE 15 has no Cockpit), the AppArmor functional tests instead of the
+# SELinux ones and, of the server setups, systemd-mcp only. /usr/libexec as on the newer distributions:
 # the units, the server definitions and the profiles name it.
 %if 0%{?suse_version} && 0%{?suse_version} < 1600
 %define sle15 1
 %global _libexecdir %{_prefix}/libexec
 %define setups systemd
-%define install_targets install-apparmor
+%define install_targets install-apparmor install-tests-apparmor
 # SLE 15 has no /usr/libexec (its %%_libexecdir is /usr/lib), so the
 # packages that install into it own it.
 %define libexecdir_owned %dir %{_libexecdir}
@@ -257,7 +257,6 @@ server in a permissive SELinux domain (on SLE 15, an AppArmor profile in
 complain mode) and drafts its policy module (profile);
 review scans a server's source for what it does to the system.
 
-%if !0%{?sle15}
 %package tests
 Summary:        Functional tests of mcp-gateway, for openQA
 Group:          Development/Tools/Other
@@ -266,35 +265,48 @@ Requires:       %{name}-exec-server = %{version}
 Requires:       %{name}-fs-server = %{version}
 Requires:       %{name}-restarts-server = %{version}
 Requires:       %{name}-storage-server = %{version}
-Requires:       %{name}-selinux = %{version}
 Requires:       %{name}-tools = %{version}
-# What the tests run: the kernel audit log, SELinux tools and policy
-# development files (a backend module of their own), rpm-build (a package
-# of their own), jq and curl (the control API).
-Requires:       audit
+# What the tests run: jq and curl (the control API), polkit.
 Requires:       curl
+Requires:       gawk
 Requires:       jq
+Requires:       polkit
+Requires:       util-linux
+%if 0%{?sle15}
+# On SLE 15, with AppArmor: the profiles and apparmor_parser; openssl
+# for a sign-in's listener.
+Requires:       %{name}-apparmor = %{version}
+Requires:       apparmor-parser
+Requires:       iproute2
+Requires:       openssl
+%else
+Requires:       %{name}-selinux = %{version}
+# The kernel audit log, SELinux tools and policy development files (a
+# backend module of their own), rpm-build (a package of their own).
+Requires:       audit
 Requires:       make
 Requires:       policycoreutils
-Requires:       polkit
 Requires:       rpm-build
 Requires:       selinux-policy-devel
 Requires:       selinux-tools
-Requires:       util-linux
+%endif
 
 %description tests
-The functional tests of mcp-gateway on an installed system with SELinux
-enforcing, for openQA and other test systems: domains and MCS pairs of
+The functional tests of mcp-gateway on an installed system, for openQA
+and other test systems. With SELinux enforcing: domains and MCS pairs of
 the gateway and its servers, calls and refusals, approvals, credentials,
 privileged servers, servers over HTTP and sign-ins, reloads, clients and
 tasks, metrics, the self-check, kernel audit records and no SELinux
-denials; the server setups too, when their packages are installed.
+denials; the server setups too, when their packages are installed. On
+SLE 15, with AppArmor: the profiles of the gateway, OPA and the servers,
+Landlock, the file, command, restarts, storage and systemd servers,
+servers over HTTP with their ports and proxies, a sign-in, what keeps
+instances apart, profiling and no AppArmor denials.
 
 /usr/libexec/mcp-gateway/tests/run-tests.sh --disposable --results DIR
 runs them as root and writes TAP and JUnit results. They change the
-system for good (users, role data, configuration, SELinux modules,
-packages): install this package on test systems only.
-%endif
+system for good (users, role data, configuration, security policy):
+install this package on test systems only.
 
 %package profile-systemd
 Summary:        systemd-mcp behind mcp-gateway
@@ -649,13 +661,16 @@ fi
 %dir %{_libexecdir}/mcp-gateway
 %{_libexecdir}/mcp-gateway/mcp-gateway-tools
 
-%if !0%{?sle15}
 %files tests
+%{libexecdir_owned}
 %dir %{_libexecdir}/mcp-gateway
 %dir %{_libexecdir}/mcp-gateway/tests
 %{_libexecdir}/mcp-gateway/tests/run-tests.sh
 %{_libexecdir}/mcp-gateway/tests/mcpcall
 %{_libexecdir}/mcp-gateway/tests/privsrv
+%if 0%{?sle15}
+%{_libexecdir}/mcp-gateway/tests/apparmor-local-mcp-server-exec
+%else
 %{_libexecdir}/mcp-gateway/tests/default-1.4.json
 %endif
 

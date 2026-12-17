@@ -422,8 +422,10 @@ jobs:
           rpm -ivh --nodeps ~/rpmbuild/RPMS/noarch/mcp-gateway-profile-systemd-*.rpm
           id -nG mcp-sysmgmt | grep -qw systemd-journal
           mcp-gateway --check >/tmp/check.log 2>&1; grep -q 'backends=5' /tmp/check.log
+          # The AppArmor tests (test/sle15), for openQA and sle15-apparmor.
+          rpm -qp --requires ~/rpmbuild/RPMS/x86_64/mcp-gateway-tests-*.rpm | grep -q '^mcp-gateway-apparmor'
           # None of the packages SLE 15 does not get.
-          for p in selinux cockpit tests profile-firewalld profile-zypp profile-snapper profile-suseconnect profile-podman; do
+          for p in selinux cockpit profile-firewalld profile-zypp profile-snapper profile-suseconnect profile-podman; do
             test -z "$(ls ~/rpmbuild/RPMS/*/mcp-gateway-$p-* 2>/dev/null)"
           done
       - name: Collect the packages
@@ -436,9 +438,9 @@ jobs:
 
   # The SLE 15 SP7 packages at work under AppArmor: the SP7 base container
   # booted with systemd, privileged, on the runner, whose kernel has
-  # AppArmor and Landlock. Loads the profiles, starts the gateway and a
-  # user's file server and checks their profiles (test/sle15). SP7's own
-  # kernel is openQA's.
+  # AppArmor and Landlock, runs the tests of mcp-gateway-tests on SLE 15
+  # (test/sle15/run-tests.sh). On SP7's own kernel they run in a VM or
+  # openQA (#526).
   sle15-apparmor:
     needs: sle15
     runs-on: ubuntu-24.04
@@ -459,9 +461,12 @@ jobs:
           sudo podman build -t mcp-gateway-sle15 test/sle15
       - name: Boot it and run the test
         run: |
-          sudo podman run -d --name sle15 --privileged --systemd=always mcp-gateway-sle15
+          # apparmor=unconfined: systemd in the container unconfined, as on
+          # a host (in podman's profile, the gateway's profiles would
+          # refuse its signals).
+          sudo podman run -d --name sle15 --privileged --systemd=always --security-opt apparmor=unconfined mcp-gateway-sle15
           sudo podman exec sle15 systemctl is-system-running --wait || true
-          sudo podman exec sle15 /usr/local/bin/apparmor-test.sh
+          sudo podman exec sle15 /usr/libexec/mcp-gateway/tests/run-tests.sh --disposable --results /root/results
       - name: Journal
         if: failure()
         run: sudo podman exec sle15 journalctl -b --no-pager | tail -300
