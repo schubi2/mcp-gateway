@@ -84,7 +84,7 @@ cred_diag() {
 	journalctl -q --no-pager -u "$1" -o cat | tail -8
 	pid=$(systemctl show -p MainPID --value "${unit:-none}")
 	[ -n "$pid" ] && [ "$pid" != 0 ] && nsenter -t "$pid" -m ls -la /run/credentials/ 2>&1
-	findmnt -R /run/credentials 2>&1 | head -5
+	grep ' /run/credentials' /proc/self/mountinfo | head -5
 	ls -la /run/credentials/ 2>&1 | head -10
 	systemctl --version | head -1
 }
@@ -715,6 +715,8 @@ printf 'servers:\n  http_ports: [8443]\n' >/etc/mcp-gateway/gateway.d/20-aatest-
 restart_gateway
 proxy_works() { stool alice httpsproxied whoami '{}' >/dev/null && grep -qF "authorization: Bearer aatest-token; proxy-authorization: (none)" <<<"$out"; }
 check "a call reaches the server through the proxy, over TLS" eventually 40 proxy_works
+on_fail bash -c 'echo "call: ${1:0:600}"; echo "proxy log:"; tail -5 /root/aatest/proxy.log' _ "$out"
+on_fail cred_diag 'mcp-httpsproxied-*'
 check "the connector tunnelled through the proxy" grep -qF "CONNECT mcp.vmtest:8443" /root/aatest/proxy.log
 p_pid=$(unit_pid 'mcp-httpsproxied-*')
 p_allow=$(systemctl show -p IPAddressAllow --value "$(pid_unit "${p_pid:-1}")" 2>/dev/null)
@@ -763,6 +765,8 @@ END
 	tickets tools/call '{"name":"whoami","arguments":{}}' >/root/aatest/si-call.out
 	start=$(grep -o 'https://gw\.vmtest:9443/oauth/start/[A-Za-z0-9_-]*' /root/aatest/si-call.out | head -1)
 	check "the call answers at once with a sign-in link to the gateway" test -n "$start"
+on_fail head -c 800 /root/aatest/si-call.out
+on_fail cred_diag 'mcp-tickets-*'
 	link=$(control alice GET /v1/sign-ins | jq -r '.pending[0].url // empty')
 	auth=$(curl -s --noproxy '*' -o /dev/null -w '%{redirect_url}' --cacert /etc/mcp-gateway/tls/cert.pem \
 		--resolve gw.vmtest:9443:127.0.0.1 "$start")
@@ -805,7 +809,12 @@ command: ["/usr/libexec/mcpgw-fsprof", "--root", "/srv/fsprof"]
 run_as: dynamic
 YAML
 rm -rf /root/aatest/fsprof
-mcp-gateway-admin profile --server fsprof --out /root/aatest/fsprof >/root/aatest/fsprof.txt 2>&1
+# Real arguments: the sample ones (/) are outside its root, refused
+# before it reads anything.
+cat >/root/aatest/fsprof-calls.json <<'JSON'
+{"read_text_file": {"path": "/srv/fsprof/hello.txt"}, "list_directory": {"path": "/srv/fsprof"}}
+JSON
+mcp-gateway-admin profile --server fsprof --out /root/aatest/fsprof --calls /root/aatest/fsprof-calls.json >/root/aatest/fsprof.txt 2>&1
 rc=$?
 sed 's/^/  /' /root/aatest/fsprof.txt | head -40
 check "profile: the run completes" test "$rc" = 0
