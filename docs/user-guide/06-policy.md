@@ -97,8 +97,12 @@ remove:                          # taken away first, then the above is added
   keeps the last rendering in force.
 - `mcp-policy-render.service` merges and watches `rbac.d` as it
   watches `rbac/`; it logs `merged drop-in <file>` when it renders.
-- Signed bundles (`mcp-policy-bundle`) do not read drop-ins yet: merge
-  them into `data.yaml` before building a bundle.
+- Signed bundles: `mcp-policy-bundle` renders the role data with
+  `mcp-policy-render` where that is installed (on the gateway host), so
+  the bundle carries it with the drop-ins merged in. Built elsewhere
+  without the renderer (for example in CI), it takes `rbac/data.yaml`
+  only and no drop-ins; merge them into it first. A bundle server of your
+  own serves OPA's format, which knows no drop-ins.
 
 Role data in JSON, `data.json`, was read until 1.6 (deprecated since
 1.6) and is **no longer read since 1.7**. A `data.json` without a
