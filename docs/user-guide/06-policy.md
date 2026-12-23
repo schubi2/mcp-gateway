@@ -67,7 +67,7 @@ instead of replacing it, use [drop-ins](#drop-ins-your-additions).
 Files `*.yaml` in `/etc/mcp-gateway/policy/rbac.d/` (next to `rbac/`,
 not in it) are merged into the role data in force, in the order of
 their names, so the shipped default stays in force and its later
-changes still apply. A drop-in has the keys of the role data and
+changes still apply. The package installs the directory, empty. A drop-in has the keys of the role data and
 `remove`:
 
 ```yaml
